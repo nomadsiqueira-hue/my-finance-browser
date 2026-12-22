@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Finance browser — Controle Financeiro Minimalista</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Topbar -->
+    <header class="mobile-header">
+      <button class="icon-btn" id="mobileMenuBtn" aria-label="Abrir menu">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="brand-compact">
+        <span class="brand-dot"></span>
+        <span>My Finance browser</span>
+      </div>
+      <button class="icon-btn" id="mobileQuickAddBtn" aria-label="Novo lançamento">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+      </button>
+    </header>
+
+    <!-- Backdrop for mobile drawer -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>My Finance</h1>
+          <span>browser</span>
+        </div>
+      </div>
+
+      <div class="sidebar-section-label">Navegação</div>
+      <nav class="nav-list" aria-label="Menu principal">
+        <button class="nav-item active" data-tab="overview">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+          </svg>
+          <span class="nav-label">
+            <strong>Controle de Gasto</strong>
+            <small>Visão geral e limites</small>
+          </span>
+          <kbd class="nav-kbd">1</kbd>
+        </button>
+
+        <button class="nav-item" data-tab="income">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+          </svg>
+          <span class="nav-label">
+            <strong>Entrada de Caixa</strong>
+            <small>Receitas e entradas</small>
+          </span>
+          <kbd class="nav-kbd">2</kbd>
+        </button>
+
+        <button class="nav-item" data-tab="expenses">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <polyline points="19 12 12 19 5 12"></polyline>
+          </svg>
+          <span class="nav-label">
+            <strong>Saídas (Gastos)</strong>
+            <small>Despesas e pagamentos</small>
+          </span>
+          <kbd class="nav-kbd">3</kbd>
+        </button>
+
+        <button class="nav-item" data-tab="investments">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 14l4-4 4 4 5-6"></path>
+          </svg>
+          <span class="nav-label">
+            <strong>Investimentos</strong>
+            <small>Ações e outros ativos</small>
+          </span>
+          <kbd class="nav-kbd">4</kbd>
+        </button>
+
+        <button class="nav-item" data-tab="goals">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <circle cx="12" cy="12" r="5"></circle>
+            <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
+          </svg>
+          <span class="nav-label">
+            <strong>Plano de Economia</strong>
+            <small>Curto e médio prazo</small>
+          </span>
+          <kbd class="nav-kbd">5</kbd>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-section-label">Ações Rápidas</div>
+        <div class="utility-actions">
+          <button class="utility-btn" id="exportJsonBtn" title="Exportar backup em JSON">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Exportar Backup
+          </button>
+          <label class="utility-btn file-label" title="Importar backup em JSON">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Importar Backup
+            <input type="file" id="importJsonInput" accept="application/json" hidden />
+          </label>
+          <button class="utility-btn" id="exportCsvBtn" title="Exportar lançamentos em CSV">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="8" y1="13" x2="16" y2="13"></line>
+              <line x1="8" y1="17" x2="16" y2="17"></line>
+            </svg>
+            Exportar CSV
+          </button>
+          <button class="utility-btn" id="themeToggleBtn" title="Alternar entre tema claro e escuro">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="themeIcon">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <span id="themeLabel">Tema Escuro</span>
+          </button>
+          <button class="utility-btn utility-muted" id="resetDataBtn" title="Restaurar ou limpar dados">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+            </svg>
+            Gerenciar Dados
+          </button>
+        </div>
+
+        <div class="shortcuts-hint">
+          <span>Atalhos: <kbd>1</kbd>–<kbd>5</kbd> abas · <kbd>N</kbd> novo</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <header class="page-header">
+        <div class="page-heading">
+          <p class="eyebrow" id="pageEyebrow">VISÃO GERAL</p>
+          <h2 id="pageTitle">Controle de Gasto</h2>
+        </div>
+
+        <div class="header-controls">
+          <div class="month-switcher" id="monthSwitcher" aria-label="Selecionar mês">
+            <button class="month-btn" id="prevMonthBtn" aria-label="Mês anterior">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 18 9 12 15 6"></polyline>
+              </svg>
+            </button>
+            <span class="month-label" id="currentMonthLabel">—</span>
+            <button class="month-btn" id="nextMonthBtn" aria-label="Próximo mês">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </button>
+          </div>
+          <button class="btn btn-primary" id="primaryActionBtn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span id="primaryActionLabel">Novo Lançamento</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- TAB 1: Controle de Gasto -->
+      <section class="tab-panel active" id="tab-overview" aria-labelledby="pageTitle">
+        <div class="kpi-grid" id="overviewKpis"></div>
+
+        <!-- Shortcut Cards to Every Detailed Section -->
+        <div class="shortcut-strip">
+          <button class="shortcut-card" data-jump="income">
+            <span class="shortcut-badge badge-green">Entrada</span>
+            <strong>Entrada de Caixa</strong>
+            <small>Registre salários, extras e dividendos</small>
+            <span class="shortcut-arrow">Abrir →</span>
+          </button>
+          <button class="shortcut-card" data-jump="expenses">
+            <span class="shortcut-badge badge-dark">Saída</span>
+            <strong>Saídas (Gastos)</strong>
+            <small>Acompanhe despesas por categoria e meio</small>
+            <span class="shortcut-arrow">Abrir →</span>
+          </button>
+          <button class="shortcut-card" data-jump="investments">
+            <span class="shortcut-badge badge-green">Ativos</span>
+            <strong>Investimentos</strong>
+            <small>Ações, FIIs, Renda Fixa e rentabilidade</small>
+            <span class="shortcut-arrow">Abrir →</span>
+          </button>
+          <button class="shortcut-card" data-jump="goals">
+            <span class="shortcut-badge badge-outline">Metas</span>
+            <strong>Plano de Economia</strong>
+            <small>Objetivos de curto e médio prazo</small>
+            <span class="shortcut-arrow">Abrir →</span>
+          </button>
+        </div>
+
+        <div class="two-col-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Fluxo de Caixa Mensal</h3>
+                <p class="card-subtitle">Entradas (verde) vs. Saídas (preto) — últimos 6 meses</p>
+              </div>
+              <div class="legend-inline">
+                <span><i class="dot dot-green"></i>Entradas</span>
+                <span><i class="dot dot-dark"></i>Saídas</span>
+              </div>
+            </div>
+            <div class="chart-container" id="cashflowChart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Orçamento por Categoria</h3>
+                <p class="card-subtitle">Controle mensal de limite de gastos</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="editBudgetsBtn">Editar Limites</button>
+            </div>
+            <div id="budgetList" class="budget-list"></div>
+          </article>
+        </div>
+
+        <article class="card mt-card">
+          <div class="card-header">
+            <div>
+              <h3>Movimentações Recentes</h3>
+              <p class="card-subtitle">Últimas entradas e saídas registradas no mês selecionado</p>
+            </div>
+            <div class="inline-actions">
+              <button class="btn btn-ghost btn-sm" data-jump="income">Ver Entradas</button>
+              <button class="btn btn-ghost btn-sm" data-jump="expenses">Ver Saídas</button>
+            </div>
+          </div>
+          <div id="recentTransactions" class="table-wrap"></div>
+        </article>
+      </section>
+
+      <!-- TAB 2: Entrada de Caixa -->
+      <section class="tab-panel" id="tab-income">
+        <div class="kpi-grid" id="incomeKpis"></div>
+
+        <article class="card">
+          <div class="card-header toolbar-header">
+            <div>
+              <h3>Todas as Entradas</h3>
+              <p class="card-subtitle">Filtre e gerencie suas fontes de receita</p>
+            </div>
+            <div class="filters-bar">
+              <input type="search" id="incomeSearch" class="input" placeholder="Buscar descrição..." />
+              <select id="incomeCategoryFilter" class="input"></select>
+            </div>
+          </div>
+          <div id="incomeTableWrap" class="table-wrap"></div>
+        </article>
+      </section>
+
+      <!-- TAB 3: Saídas (Gastos) -->
+      <section class="tab-panel" id="tab-expenses">
+        <div class="kpi-grid" id="expenseKpis"></div>
+
+        <article class="card">
+          <div class="card-header toolbar-header">
+            <div>
+              <h3>Todas as Saídas</h3>
+              <p class="card-subtitle">Controle detalhado de despesas e formas de pagamento</p>
+            </div>
+            <div class="filters-bar">
+              <input type="search" id="expenseSearch" class="input" placeholder="Buscar gasto..." />
+              <select id="expenseCategoryFilter" class="input"></select>
+              <select id="expensePaymentFilter" class="input">
+                <option value="ALL">Todos pagamentos</option>
+                <option value="Pix">Pix</option>
+                <option value="Crédito">Crédito</option>
+                <option value="Débito">Débito</option>
+                <option value="Dinheiro">Dinheiro</option>
+                <option value="Boleto">Boleto</option>
+              </select>
+            </div>
+          </div>
+          <div id="expenseTableWrap" class="table-wrap"></div>
+        </article>
+      </section>
+
+      <!-- TAB 4: Investimentos -->
+      <section class="tab-panel" id="tab-investments">
+        <div class="kpi-grid" id="investmentKpis"></div>
+
+        <div class="two-col-grid inv-grid">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Alocação da Carteira</h3>
+                <p class="card-subtitle">Proporção entre Ações e Outros Investimentos</p>
+              </div>
+            </div>
+            <div id="investmentAllocation" class="allocation-box"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h3>Distribuição por Classe</h3>
+                <p class="card-subtitle">Detalhamento por tipo de ativo</p>
+              </div>
+            </div>
+            <div id="investmentClasses" class="budget-list"></div>
+          </article>
+        </div>
+
+        <article class="card mt-card">
+          <div class="card-header toolbar-header">
+            <div>
+              <h3>Carteira de Ativos</h3>
+              <p class="card-subtitle">Acompanhe quantidade, preço médio, valor atual e rentabilidade</p>
+            </div>
+            <div class="segmented-control" id="invSegment">
+              <button class="seg-btn active" data-filter="ALL">Todos</button>
+              <button class="seg-btn" data-filter="Ação">Ações</button>
+              <button class="seg-btn" data-filter="OUTROS">Outros Investimentos</button>
+            </div>
+          </div>
+          <div id="investmentTableWrap" class="table-wrap"></div>
+        </article>
+      </section>
+
+      <!-- TAB 5: Plano de Economia -->
+      <section class="tab-panel" id="tab-goals">
+        <div class="kpi-grid" id="goalsKpis"></div>
+
+        <div class="card-header goals-toolbar">
+          <div>
+            <h3>Objetivos Financeiros</h3>
+            <p class="card-subtitle">Organize metas de curto prazo (até 1 ano) e médio prazo (1 a 5 anos)</p>
+          </div>
+          <div class="segmented-control" id="goalsSegment">
+            <button class="seg-btn active" data-filter="ALL">Todos</button>
+            <button class="seg-btn" data-filter="Curto Prazo">Curto Prazo</button>
+            <button class="seg-btn" data-filter="Médio Prazo">Médio Prazo</button>
+            <button class="seg-btn" data-filter="DONE">Concluídos</button>
+          </div>
+        </div>
+
+        <div class="goals-grid" id="goalsGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Generic Modal -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">Novo Registro</h3>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Fechar modal">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
