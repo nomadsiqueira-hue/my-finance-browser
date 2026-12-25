@@ -121,7 +121,8 @@
   function formatMonthLabel(monthKey) {
     const [y, m] = monthKey.split('-').map(Number);
     const d = new Date(y, m - 1, 1);
-    return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const raw = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
   }
 
   function formatMonthShort(monthKey) {
@@ -333,6 +334,8 @@
   // ---------- Toast ----------
   function showToast(message) {
     const stack = document.getElementById('toastStack');
+    // Replace existing identical toast to avoid stacking on rapid actions
+    stack.innerHTML = '';
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = message;
@@ -341,7 +344,7 @@
       el.style.opacity = '0';
       el.style.transition = 'opacity 0.2s ease';
       setTimeout(() => el.remove(), 220);
-    }, 2600);
+    }, 2400);
   }
 
   // ---------- Modal ----------
