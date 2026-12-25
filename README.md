@@ -4,7 +4,7 @@ Aplicação web minimalista para controle financeiro básico (preto, branco e ve
 
 ## Funcionalidades
 
-- **Controle de Gasto (`1`):** Visão geral com saldo do mês, KPIs, gráfico de fluxo de caixa dos últimos 6 meses, limites de orçamento por categoria e movimentações recentes.
+- **Controle de Gasto (`1`):** Visão geral com saldo do mês, KPIs, gráfico de fluxo de caixa dos últimos 6 meses, limites de orçamento por categoria, movimentações recentes e sub-aba **Custo Fixo** (reúne todo gasto essencial ou recorrente, diferenciando **Fixo** de **Reajustável**).
 - **Entrada de Caixa (`2`):** Gestão de receitas com busca, filtros por categoria e recorrência.
 - **Saídas / Gastos (`3`):** Controle de despesas por categoria, forma de pagamento e marcação essencial/variável.
 - **Investimentos (`4`):** Carteira separada entre **Ações** e **Outros Investimentos** (FIIs, Renda Fixa, Tesouro Direto, ETFs, Cripto) com cálculo automático de rentabilidade.
