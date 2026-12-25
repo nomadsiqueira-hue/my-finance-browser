@@ -400,6 +400,7 @@ button {
   text-align: center;
   font-size: 0.86rem;
   font-weight: 600;
+  text-transform: capitalize;
   padding: 0 6px;
 }
 
@@ -537,10 +538,6 @@ button {
 
 .kpi-card.kpi-highlight .kpi-value {
   color: var(--green);
-}
-
-.kpi-card.kpi-highlight .kpi-sub {
-  color: #b5bdb7;
 }
 
 .kpi-label {
@@ -1296,103 +1293,4 @@ body.theme-dark .tag-green {
   .month-label {
     min-width: 0;
   }
-}
-
-/* Sub-tabs inside Controle de Gasto */
-.subtab-bar {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px;
-  margin-bottom: 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-sm);
-}
-
-.subtab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
-  font-size: 0.85rem;
-  font-weight: 600;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.subtab-btn:hover {
-  background: var(--surface-alt);
-  color: var(--text);
-}
-
-.subtab-btn.active {
-  background: var(--black);
-  color: var(--white);
-}
-
-.subtab-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  background: var(--green);
-  color: #050505;
-}
-
-.subtab-panel {
-  display: none;
-  animation: fadeIn 0.18s ease;
-}
-
-.subtab-panel.active {
-  display: block;
-}
-
-.cost-toggle-btn {
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  border-radius: 999px;
-  padding: 3px 10px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  white-space: nowrap;
-}
-
-.cost-toggle-btn:hover {
-  border-color: var(--green);
-}
-
-.cost-toggle-btn.is-fixo {
-  background: var(--black);
-  border-color: var(--black);
-  color: var(--white);
-}
-
-.cost-toggle-btn.is-reajustavel {
-  background: var(--green-soft);
-  border-color: var(--green-border);
-  color: var(--green-dark);
-}
-
-body.theme-dark .cost-toggle-btn.is-reajustavel {
-  color: var(--green);
-}
-
-.criteria-tags {
-  display: inline-flex;
-  gap: 5px;
-  flex-wrap: wrap;
 }
