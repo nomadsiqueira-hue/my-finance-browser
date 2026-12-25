@@ -176,14 +176,14 @@
       { id: uid('tx'), type: 'income', description: 'Dividendos & Proventos', amount: 245.5, category: 'Dividendos', date: dateInMonth(cur, 15), payment: 'Pix', recurring: true, essential: false },
 
       // Current month expenses
-      { id: uid('tx'), type: 'expense', description: 'Aluguel Apartamento', amount: 1950, category: 'Moradia', date: dateInMonth(cur, 6), payment: 'Pix', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Supermercado Mensal', amount: 980.4, category: 'Alimentação', date: dateInMonth(cur, 8), payment: 'Débito', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Combustível & Uber', amount: 420, category: 'Transporte', date: dateInMonth(cur, 11), payment: 'Crédito', recurring: false, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Energia & Internet', amount: 318.9, category: 'Moradia', date: dateInMonth(cur, 14), payment: 'Boleto', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Plano de Saúde', amount: 460, category: 'Saúde', date: dateInMonth(cur, 16), payment: 'Boleto', recurring: true, essential: true },
+      { id: uid('tx'), type: 'expense', description: 'Aluguel Apartamento', amount: 1950, category: 'Moradia', date: dateInMonth(cur, 6), payment: 'Pix', recurring: true, essential: true, costType: 'fixo' },
+      { id: uid('tx'), type: 'expense', description: 'Supermercado Mensal', amount: 980.4, category: 'Alimentação', date: dateInMonth(cur, 8), payment: 'Débito', recurring: true, essential: true, costType: 'reajustavel' },
+      { id: uid('tx'), type: 'expense', description: 'Combustível & Uber', amount: 420, category: 'Transporte', date: dateInMonth(cur, 11), payment: 'Crédito', recurring: false, essential: true, costType: 'reajustavel' },
+      { id: uid('tx'), type: 'expense', description: 'Energia & Internet', amount: 318.9, category: 'Moradia', date: dateInMonth(cur, 14), payment: 'Boleto', recurring: true, essential: true, costType: 'fixo' },
+      { id: uid('tx'), type: 'expense', description: 'Plano de Saúde', amount: 460, category: 'Saúde', date: dateInMonth(cur, 16), payment: 'Boleto', recurring: true, essential: true, costType: 'fixo' },
       { id: uid('tx'), type: 'expense', description: 'Restaurante Fim de Semana', amount: 215, category: 'Lazer', date: dateInMonth(cur, 18), payment: 'Crédito', recurring: false, essential: false },
       { id: uid('tx'), type: 'expense', description: 'Curso Online TypeScript', amount: 149.9, category: 'Educação', date: dateInMonth(cur, 19), payment: 'Crédito', recurring: false, essential: false },
-      { id: uid('tx'), type: 'expense', description: 'Streaming & Cloud', amount: 89.9, category: 'Assinaturas', date: dateInMonth(cur, 20), payment: 'Crédito', recurring: true, essential: false },
+      { id: uid('tx'), type: 'expense', description: 'Streaming & Cloud', amount: 89.9, category: 'Assinaturas', date: dateInMonth(cur, 20), payment: 'Crédito', recurring: true, essential: false, costType: 'reajustavel' },
 
       // History for 6-month chart
       { id: uid('tx'), type: 'income', description: 'Salário + Bônus', amount: 7400, category: 'Salário', date: dateInMonth(prev1, 5), payment: 'Pix', recurring: true },
@@ -268,6 +268,8 @@
   // ---------- State ----------
   let state = null;
   let activeTab = 'overview';
+  let overviewSubtab = 'summary';
+  let fixedFilter = 'ALL';
   let currentMonth = toMonthKey(new Date());
   let invFilter = 'ALL';
   let goalsFilter = 'ALL';
@@ -464,15 +466,37 @@
     `;
   }
 
+  function getCostType(tx) {
+    if (tx.costType === 'fixo' || tx.costType === 'reajustavel') return tx.costType;
+    return tx.essential && tx.recurring ? 'fixo' : 'reajustavel';
+  }
+
+  function switchOverviewSubtab(subtab) {
+    overviewSubtab = subtab === 'fixed' ? 'fixed' : 'summary';
+    document.querySelectorAll('.subtab-btn').forEach((btn) => {
+      const isActive = btn.dataset.subtab === overviewSubtab;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
+    });
+    document.querySelectorAll('.subtab-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.id === `subtab-${overviewSubtab}`);
+    });
+    if (overviewSubtab === 'fixed') renderFixedCosts();
+  }
+
   // TAB 1: Overview
   function renderOverview() {
     const incomes = monthTransactions(currentMonth, 'income');
     const expenses = monthTransactions(currentMonth, 'expense');
+    const fixedItems = expenses.filter((tx) => tx.essential || tx.recurring);
     const totalIn = sumAmount(incomes);
     const totalOut = sumAmount(expenses);
     const balance = totalIn - totalOut;
     const inv = investmentTotals();
     const savingsRate = totalIn > 0 ? ((balance / totalIn) * 100).toFixed(1) : '0.0';
+
+    const countBadge = document.getElementById('fixedCostCount');
+    if (countBadge) countBadge.textContent = String(fixedItems.length);
 
     document.getElementById('overviewKpis').innerHTML = [
       renderKpiCard({
@@ -503,6 +527,146 @@
     renderCashflowChart();
     renderBudgetList(expenses);
     renderRecentTransactions();
+    renderFixedCosts();
+  }
+
+  function renderFixedCosts() {
+    const incomes = monthTransactions(currentMonth, 'income');
+    const expenses = monthTransactions(currentMonth, 'expense');
+    const eligible = expenses.filter((tx) => tx.essential || tx.recurring);
+    const fixedOnly = eligible.filter((tx) => getCostType(tx) === 'fixo');
+    const adjustableOnly = eligible.filter((tx) => getCostType(tx) === 'reajustavel');
+
+    const totalIn = sumAmount(incomes);
+    const totalCommitted = sumAmount(eligible);
+    const totalFixed = sumAmount(fixedOnly);
+    const totalAdjustable = sumAmount(adjustableOnly);
+    const freeMargin = totalIn - totalCommitted;
+    const committedPct = totalIn > 0 ? ((totalCommitted / totalIn) * 100).toFixed(1) : '0.0';
+
+    const fixedShare = totalCommitted > 0 ? (totalFixed / totalCommitted) * 100 : 0;
+    const adjShare = totalCommitted > 0 ? (totalAdjustable / totalCommitted) * 100 : 0;
+
+    document.getElementById('fixedCostKpis').innerHTML = [
+      renderKpiCard({
+        label: 'Total Comprometido',
+        value: formatBRL(totalCommitted),
+        sub: `${committedPct}% da Entrada de Caixa`,
+        highlight: true,
+      }),
+      renderKpiCard({
+        label: 'Custo Fixo',
+        value: formatBRL(totalFixed),
+        sub: `${fixedOnly.length} gasto(s) obrigatório(s)`,
+      }),
+      renderKpiCard({
+        label: 'Custo Reajustável',
+        value: formatBRL(totalAdjustable),
+        sub: `${adjustableOnly.length} gasto(s) ajustável(is)`,
+        positive: true,
+      }),
+      renderKpiCard({
+        label: 'Margem Livre',
+        value: formatBRL(freeMargin),
+        sub: 'Após essenciais e recorrentes',
+        positive: freeMargin >= 0,
+      }),
+    ].join('');
+
+    document.getElementById('fixedCostSplit').innerHTML = `
+      <div class="allocation-bar" aria-label="Proporção entre Custo Fixo e Reajustável">
+        <div class="alloc-seg-other" style="width: ${fixedShare.toFixed(1)}%"></div>
+        <div class="alloc-seg-stocks" style="width: ${adjShare.toFixed(1)}%"></div>
+      </div>
+      <div class="alloc-legend">
+        <div class="alloc-stat">
+          <div class="alloc-stat-head"><i class="dot dot-dark"></i> Custo Fixo (Obrigatório / Rígido)</div>
+          <strong>${formatBRL(totalFixed)}</strong>
+          <small>${fixedShare.toFixed(1)}% dos custos listados · difícil reduzir no curto prazo</small>
+        </div>
+        <div class="alloc-stat">
+          <div class="alloc-stat-head"><i class="dot dot-green"></i> Custo Reajustável (Otimizável)</div>
+          <strong>${formatBRL(totalAdjustable)}</strong>
+          <small>${adjShare.toFixed(1)}% dos custos listados · pode renegociar ou reduzir</small>
+        </div>
+      </div>
+    `;
+
+    const q = (document.getElementById('fixedSearch')?.value || '').trim().toLowerCase();
+    const filtered = eligible.filter((tx) => {
+      const cType = getCostType(tx);
+      const matchesFilter =
+        fixedFilter === 'ALL' ||
+        (fixedFilter === 'fixo' && cType === 'fixo') ||
+        (fixedFilter === 'reajustavel' && cType === 'reajustavel') ||
+        (fixedFilter === 'essential' && tx.essential) ||
+        (fixedFilter === 'recurring' && tx.recurring);
+      const matchesQuery =
+        !q ||
+        tx.description.toLowerCase().includes(q) ||
+        tx.category.toLowerCase().includes(q);
+      return matchesFilter && matchesQuery;
+    });
+
+    const wrap = document.getElementById('fixedCostTableWrap');
+    if (!filtered.length) {
+      wrap.innerHTML = `<div class="empty-state"><strong>Nenhum custo essencial ou recorrente encontrado</strong>Marque uma saída como "Essencial" ou "Recorrente" para que ela apareça aqui automaticamente.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Descrição</th>
+            <th>Categoria</th>
+            <th>Critério</th>
+            <th>Classificação</th>
+            <th class="text-right">Valor</th>
+            <th class="text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered
+            .map((tx) => {
+              const cType = getCostType(tx);
+              const isFixo = cType === 'fixo';
+              return `
+                <tr>
+                  <td class="num">${formatDateBR(tx.date)}</td>
+                  <td><strong>${escapeHtml(tx.description)}</strong></td>
+                  <td><span class="tag">${escapeHtml(tx.category)}</span></td>
+                  <td>
+                    <div class="criteria-tags">
+                      ${tx.essential ? '<span class="tag">Essencial</span>' : ''}
+                      ${tx.recurring ? '<span class="tag">Recorrente</span>' : ''}
+                    </div>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="cost-toggle-btn ${isFixo ? 'is-fixo' : 'is-reajustavel'}"
+                      data-toggle-cost="${tx.id}"
+                      title="Clique para alternar entre Fixo e Reajustável"
+                    >
+                      ${isFixo ? 'Fixo' : 'Reajustável'} ⇄
+                    </button>
+                  </td>
+                  <td class="text-right amount-expense">− ${formatBRL(tx.amount)}</td>
+                  <td class="text-right">
+                    <div class="row-actions">
+                      <button class="table-action-btn" data-edit-tx="${tx.id}" title="Editar">✎</button>
+                      <button class="table-action-btn" data-delete-tx="${tx.id}" title="Excluir">✕</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `;
   }
 
   function renderCashflowChart() {
@@ -1115,6 +1279,13 @@
                 Despesa essencial
               </label>
             </div>
+            <div class="form-field full" id="txCostTypeWrap">
+              <label for="txCostType">Classificação na aba Custo Fixo</label>
+              <select id="txCostType" class="input">
+                <option value="fixo" ${tx && getCostType(tx) === 'fixo' ? 'selected' : ''}>Custo Fixo (obrigatório / valor rígido)</option>
+                <option value="reajustavel" ${tx && getCostType(tx) === 'reajustavel' ? 'selected' : ''}>Custo Reajustável (pode negociar ou reduzir)</option>
+              </select>
+            </div>
           </div>
           <div class="modal-actions">
             <button type="button" class="btn btn-ghost" data-close-modal>Cancelar</button>
@@ -1126,20 +1297,36 @@
 
     const typeSel = document.getElementById('txType');
     const catSel = document.getElementById('txCategory');
+    const essentialChk = document.getElementById('txEssential');
+    const recurringChk = document.getElementById('txRecurring');
     const essentialWrap = document.getElementById('txEssentialWrap');
+    const costTypeWrap = document.getElementById('txCostTypeWrap');
+    const costTypeSel = document.getElementById('txCostType');
+
+    function syncCostTypeVisibility() {
+      const show = typeSel.value === 'expense' && (essentialChk.checked || recurringChk.checked);
+      costTypeWrap.style.display = show ? 'flex' : 'none';
+    }
 
     function syncTypeFields() {
       const t = typeSel.value;
       const list = t === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
       catSel.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       essentialWrap.style.display = t === 'expense' ? 'flex' : 'none';
+      syncCostTypeVisibility();
     }
 
     essentialWrap.style.display = type === 'expense' ? 'flex' : 'none';
+    syncCostTypeVisibility();
     typeSel.addEventListener('change', syncTypeFields);
+    essentialChk.addEventListener('change', syncCostTypeVisibility);
+    recurringChk.addEventListener('change', syncCostTypeVisibility);
 
     document.getElementById('txForm').addEventListener('submit', (e) => {
       e.preventDefault();
+      const isExpense = typeSel.value === 'expense';
+      const isEssential = isExpense && essentialChk.checked;
+      const isRecurring = recurringChk.checked;
       const record = {
         id: tx ? tx.id : uid('tx'),
         type: typeSel.value,
@@ -1148,8 +1335,9 @@
         date: document.getElementById('txDate').value,
         category: catSel.value,
         payment: document.getElementById('txPayment').value,
-        recurring: document.getElementById('txRecurring').checked,
-        essential: typeSel.value === 'expense' && document.getElementById('txEssential').checked,
+        recurring: isRecurring,
+        essential: isEssential,
+        ...(isExpense && (isEssential || isRecurring) ? { costType: costTypeSel.value } : {}),
       };
 
       const nextTx = isEdit
@@ -1484,6 +1672,33 @@
 
     // Jump shortcut buttons
     document.body.addEventListener('click', (e) => {
+      const jumpSubtab = e.target.closest('[data-jump-subtab]');
+      if (jumpSubtab) {
+        switchTab('overview');
+        switchOverviewSubtab(jumpSubtab.dataset.jumpSubtab);
+        return;
+      }
+
+      const subtabBtn = e.target.closest('[data-subtab]');
+      if (subtabBtn) {
+        switchOverviewSubtab(subtabBtn.dataset.subtab);
+        return;
+      }
+
+      const toggleCost = e.target.closest('[data-toggle-cost]');
+      if (toggleCost) {
+        const txId = toggleCost.dataset.toggleCost;
+        const nextTx = state.transactions.map((t) => {
+          if (t.id !== txId) return t;
+          const nextType = getCostType(t) === 'fixo' ? 'reajustavel' : 'fixo';
+          return { ...t, costType: nextType };
+        });
+        saveState({ ...state, transactions: nextTx });
+        renderAll();
+        showToast('Classificação de custo atualizada.');
+        return;
+      }
+
       const jump = e.target.closest('[data-jump]');
       if (jump) {
         switchTab(jump.dataset.jump);
@@ -1582,6 +1797,7 @@
     });
 
     // Filters
+    document.getElementById('fixedSearch').addEventListener('input', renderFixedCosts);
     document.getElementById('incomeSearch').addEventListener('input', renderIncome);
     document.getElementById('incomeCategoryFilter').addEventListener('change', renderIncome);
     document.getElementById('expenseSearch').addEventListener('input', renderExpenses);
@@ -1589,6 +1805,14 @@
     document.getElementById('expensePaymentFilter').addEventListener('change', renderExpenses);
 
     // Segmented controls
+    document.getElementById('fixedSegment').addEventListener('click', (e) => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn) return;
+      fixedFilter = btn.dataset.filter;
+      document.querySelectorAll('#fixedSegment .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      renderFixedCosts();
+    });
+
     document.getElementById('invSegment').addEventListener('click', (e) => {
       const btn = e.target.closest('.seg-btn');
       if (!btn) return;
