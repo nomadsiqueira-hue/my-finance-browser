@@ -199,129 +199,76 @@
 
       <!-- TAB 1: Controle de Gasto -->
       <section class="tab-panel active" id="tab-overview" aria-labelledby="pageTitle">
-        <!-- Sub-tabs inside Controle de Gasto -->
-        <div class="subtab-bar" role="tablist" aria-label="Abas do Controle de Gasto">
-          <button class="subtab-btn active" role="tab" aria-selected="true" data-subtab="summary">
-            Visão Geral
+        <div class="kpi-grid" id="overviewKpis"></div>
+
+        <!-- Shortcut Cards to Every Detailed Section -->
+        <div class="shortcut-strip">
+          <button class="shortcut-card" data-jump="income">
+            <span class="shortcut-badge badge-green">Entrada</span>
+            <strong>Entrada de Caixa</strong>
+            <small>Registre salários, extras e dividendos</small>
+            <span class="shortcut-arrow">Abrir →</span>
           </button>
-          <button class="subtab-btn" role="tab" aria-selected="false" data-subtab="fixed">
-            Custo Fixo
-            <span class="subtab-count" id="fixedCostCount">0</span>
+          <button class="shortcut-card" data-jump="expenses">
+            <span class="shortcut-badge badge-dark">Saída</span>
+            <strong>Saídas (Gastos)</strong>
+            <small>Acompanhe despesas por categoria e meio</small>
+            <span class="shortcut-arrow">Abrir →</span>
+          </button>
+          <button class="shortcut-card" data-jump="investments">
+            <span class="shortcut-badge badge-green">Ativos</span>
+            <strong>Investimentos</strong>
+            <small>Ações, FIIs, Renda Fixa e rentabilidade</small>
+            <span class="shortcut-arrow">Abrir →</span>
+          </button>
+          <button class="shortcut-card" data-jump="goals">
+            <span class="shortcut-badge badge-outline">Metas</span>
+            <strong>Plano de Economia</strong>
+            <small>Objetivos de curto e médio prazo</small>
+            <span class="shortcut-arrow">Abrir →</span>
           </button>
         </div>
 
-        <!-- Sub-tab: Visão Geral -->
-        <div class="subtab-panel active" id="subtab-summary">
-          <div class="kpi-grid" id="overviewKpis"></div>
-
-          <!-- Shortcut Cards to Every Detailed Section -->
-          <div class="shortcut-strip">
-            <button class="shortcut-card" data-jump="income">
-              <span class="shortcut-badge badge-green">Entrada</span>
-              <strong>Entrada de Caixa</strong>
-              <small>Registre salários, extras e dividendos</small>
-              <span class="shortcut-arrow">Abrir →</span>
-            </button>
-            <button class="shortcut-card" data-jump="expenses">
-              <span class="shortcut-badge badge-dark">Saída</span>
-              <strong>Saídas (Gastos)</strong>
-              <small>Acompanhe despesas por categoria e meio</small>
-              <span class="shortcut-arrow">Abrir →</span>
-            </button>
-            <button class="shortcut-card" data-jump="investments">
-              <span class="shortcut-badge badge-green">Ativos</span>
-              <strong>Investimentos</strong>
-              <small>Ações, FIIs, Renda Fixa e rentabilidade</small>
-              <span class="shortcut-arrow">Abrir →</span>
-            </button>
-            <button class="shortcut-card" data-jump="goals">
-              <span class="shortcut-badge badge-outline">Metas</span>
-              <strong>Plano de Economia</strong>
-              <small>Objetivos de curto e médio prazo</small>
-              <span class="shortcut-arrow">Abrir →</span>
-            </button>
-          </div>
-
-          <div class="two-col-grid">
-            <article class="card">
-              <div class="card-header">
-                <div>
-                  <h3>Fluxo de Caixa Mensal</h3>
-                  <p class="card-subtitle">Entradas (verde) vs. Saídas (preto) — últimos 6 meses</p>
-                </div>
-                <div class="legend-inline">
-                  <span><i class="dot dot-green"></i>Entradas</span>
-                  <span><i class="dot dot-dark"></i>Saídas</span>
-                </div>
-              </div>
-              <div class="chart-container" id="cashflowChart"></div>
-            </article>
-
-            <article class="card">
-              <div class="card-header">
-                <div>
-                  <h3>Orçamento por Categoria</h3>
-                  <p class="card-subtitle">Controle mensal de limite de gastos</p>
-                </div>
-                <button class="btn btn-ghost btn-sm" id="editBudgetsBtn">Editar Limites</button>
-              </div>
-              <div id="budgetList" class="budget-list"></div>
-            </article>
-          </div>
-
-          <article class="card mt-card">
+        <div class="two-col-grid">
+          <article class="card">
             <div class="card-header">
               <div>
-                <h3>Movimentações Recentes</h3>
-                <p class="card-subtitle">Últimas entradas e saídas registradas no mês selecionado</p>
+                <h3>Fluxo de Caixa Mensal</h3>
+                <p class="card-subtitle">Entradas (verde) vs. Saídas (preto) — últimos 6 meses</p>
               </div>
-              <div class="inline-actions">
-                <button class="btn btn-ghost btn-sm" data-jump="income">Ver Entradas</button>
-                <button class="btn btn-ghost btn-sm" data-jump="expenses">Ver Saídas</button>
+              <div class="legend-inline">
+                <span><i class="dot dot-green"></i>Entradas</span>
+                <span><i class="dot dot-dark"></i>Saídas</span>
               </div>
             </div>
-            <div id="recentTransactions" class="table-wrap"></div>
+            <div class="chart-container" id="cashflowChart"></div>
           </article>
-        </div>
-
-        <!-- Sub-tab: Custo Fixo -->
-        <div class="subtab-panel" id="subtab-fixed">
-          <div class="kpi-grid" id="fixedCostKpis"></div>
 
           <article class="card">
             <div class="card-header">
               <div>
-                <h3>Proporção: Custo Fixo vs. Reajustável</h3>
-                <p class="card-subtitle">Todo gasto essencial ou recorrente do mês aparece aqui automaticamente</p>
+                <h3>Orçamento por Categoria</h3>
+                <p class="card-subtitle">Controle mensal de limite de gastos</p>
               </div>
-              <div class="legend-inline">
-                <span><i class="dot dot-dark"></i>Fixo (Obrigatório)</span>
-                <span><i class="dot dot-green"></i>Reajustável</span>
-              </div>
+              <button class="btn btn-ghost btn-sm" id="editBudgetsBtn">Editar Limites</button>
             </div>
-            <div id="fixedCostSplit" class="allocation-box"></div>
-          </article>
-
-          <article class="card mt-card">
-            <div class="card-header toolbar-header">
-              <div>
-                <h3>Custos Essenciais e Recorrentes</h3>
-                <p class="card-subtitle">Diferencie o que é fixo (rígido) do que pode ser reajustado ou renegociado</p>
-              </div>
-              <div class="filters-bar">
-                <input type="search" id="fixedSearch" class="input" placeholder="Buscar custo..." />
-                <div class="segmented-control" id="fixedSegment">
-                  <button class="seg-btn active" data-filter="ALL">Todos</button>
-                  <button class="seg-btn" data-filter="fixo">Fixo</button>
-                  <button class="seg-btn" data-filter="reajustavel">Reajustável</button>
-                  <button class="seg-btn" data-filter="essential">Essenciais</button>
-                  <button class="seg-btn" data-filter="recurring">Recorrentes</button>
-                </div>
-              </div>
-            </div>
-            <div id="fixedCostTableWrap" class="table-wrap"></div>
+            <div id="budgetList" class="budget-list"></div>
           </article>
         </div>
+
+        <article class="card mt-card">
+          <div class="card-header">
+            <div>
+              <h3>Movimentações Recentes</h3>
+              <p class="card-subtitle">Últimas entradas e saídas registradas no mês selecionado</p>
+            </div>
+            <div class="inline-actions">
+              <button class="btn btn-ghost btn-sm" data-jump="income">Ver Entradas</button>
+              <button class="btn btn-ghost btn-sm" data-jump="expenses">Ver Saídas</button>
+            </div>
+          </div>
+          <div id="recentTransactions" class="table-wrap"></div>
+        </article>
       </section>
 
       <!-- TAB 2: Entrada de Caixa -->
