@@ -7,7 +7,63 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Auth Loading Splash -->
+  <div class="auth-loading" id="authLoading">
+    <div class="spinner" aria-hidden="true"></div>
+    <span>Carregando sua conta...</span>
+  </div>
+
+  <!-- Auth View (Login / Criar Conta) -->
+  <main class="auth-view" id="authView" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div>
+          <h1>My Finance</h1>
+          <span>browser</span>
+        </div>
+      </div>
+
+      <p class="auth-intro">
+        Acesse sua conta para gerenciar entradas, saídas, investimentos e metas com seus dados salvos na nuvem.
+      </p>
+
+      <div class="segmented-control auth-switch" role="tablist" aria-label="Autenticação">
+        <button type="button" class="seg-btn active" id="authModeLogin" data-auth-mode="login">Entrar</button>
+        <button type="button" class="seg-btn" id="authModeSignup" data-auth-mode="signup">Criar Conta</button>
+      </div>
+
+      <div class="auth-alert" id="authAlert" hidden></div>
+
+      <form id="authForm" class="auth-form">
+        <div class="form-field" id="authNameField" hidden>
+          <label for="authName">Nome completo</label>
+          <input id="authName" class="input" type="text" placeholder="Seu nome" autocomplete="name" />
+        </div>
+        <div class="form-field">
+          <label for="authEmail">E-mail</label>
+          <input id="authEmail" class="input" type="email" required placeholder="voce@exemplo.com" autocomplete="email" />
+        </div>
+        <div class="form-field">
+          <label for="authPassword">Senha</label>
+          <input id="authPassword" class="input" type="password" required minlength="6" placeholder="Mínimo 6 caracteres" autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary auth-submit" id="authSubmitBtn">Entrar na conta</button>
+      </form>
+
+      <div class="auth-footnote">
+        <span>Dados protegidos por autenticação e salvos apenas na sua conta.</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- Authenticated App Shell -->
+  <div class="app-shell" id="appShell" hidden>
     <!-- Mobile Topbar -->
     <header class="mobile-header">
       <button class="icon-btn" id="mobileMenuBtn" aria-label="Abrir menu">
@@ -114,7 +170,33 @@
       </nav>
 
       <div class="sidebar-footer">
-        <div class="sidebar-section-label">Ações Rápidas</div>
+        <!-- User Profile Card -->
+        <div class="user-card">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div class="user-info">
+            <strong id="userDisplayName">Minha Conta</strong>
+            <small id="userDisplayEmail">—</small>
+          </div>
+        </div>
+        <div class="user-card-actions">
+          <button class="utility-btn user-mini-btn" id="openProfileBtn" title="Editar perfil">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            Perfil
+          </button>
+          <button class="utility-btn user-mini-btn" id="signOutBtn" title="Sair da conta">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            Sair
+          </button>
+        </div>
+
+        <div class="sidebar-section-label" style="margin-top:12px;">Ações Rápidas</div>
         <div class="utility-actions">
           <button class="utility-btn" id="exportJsonBtn" title="Exportar backup em JSON">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -124,7 +206,7 @@
             </svg>
             Exportar Backup
           </button>
-          <label class="utility-btn file-label" title="Importar backup em JSON">
+          <label class="utility-btn file-label" title="Importar backup em JSON para sua conta">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
@@ -148,7 +230,7 @@
             </svg>
             <span id="themeLabel">Tema Escuro</span>
           </button>
-          <button class="utility-btn utility-muted" id="resetDataBtn" title="Restaurar ou limpar dados">
+          <button class="utility-btn utility-muted" id="resetDataBtn" title="Limpar dados da conta">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="3 6 5 6 21 6"></polyline>
               <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
@@ -174,6 +256,10 @@
         </div>
 
         <div class="header-controls">
+          <span class="sync-pill" id="syncStatus" title="Status de sincronização com a nuvem">
+            <i class="dot dot-green"></i>
+            Salvo na conta
+          </span>
           <div class="month-switcher" id="monthSwitcher" aria-label="Selecionar mês">
             <button class="month-btn" id="prevMonthBtn" aria-label="Mês anterior">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -400,6 +486,7 @@
   <!-- Toast Container -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
