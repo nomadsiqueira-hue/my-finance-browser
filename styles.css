@@ -400,7 +400,6 @@ button {
   text-align: center;
   font-size: 0.86rem;
   font-weight: 600;
-  text-transform: capitalize;
   padding: 0 6px;
 }
 
@@ -538,6 +537,10 @@ button {
 
 .kpi-card.kpi-highlight .kpi-value {
   color: var(--green);
+}
+
+.kpi-card.kpi-highlight .kpi-sub {
+  color: #b5bdb7;
 }
 
 .kpi-label {
