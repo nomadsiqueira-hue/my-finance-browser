@@ -1,8 +1,12 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'my_finance_browser_v1';
+  // ---------- Supabase Config (Publishable Key - safe with RLS) ----------
+  const SUPABASE_URL = 'https://rulhgvsmmfgnjenpmzaw.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_piSqI4tfpcS21J0mzXdpSw_OAr_iDlT';
   const THEME_KEY = 'my_finance_browser_theme';
+
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
   const INCOME_CATEGORIES = [
     'Salário',
@@ -69,6 +73,33 @@
     },
   };
 
+  function emptyBudgets() {
+    const obj = {};
+    EXPENSE_CATEGORIES.forEach((c) => { obj[c] = 0; });
+    return obj;
+  }
+
+  function createEmptyState() {
+    return {
+      transactions: [],
+      investments: [],
+      goals: [],
+      budgets: emptyBudgets(),
+    };
+  }
+
+  // ---------- App State ----------
+  let currentUser = null;
+  let userProfile = null;
+  let authMode = 'login';
+  let loadedUserId = null;
+
+  let state = createEmptyState();
+  let activeTab = 'overview';
+  let currentMonth = toMonthKey(new Date());
+  let invFilter = 'ALL';
+  let goalsFilter = 'ALL';
+
   // ---------- Helpers ----------
   const brl = new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -86,7 +117,7 @@
 
   function formatDateBR(isoDate) {
     if (!isoDate) return '—';
-    const [y, m, d] = isoDate.split('-');
+    const [y, m, d] = String(isoDate).split('-');
     if (!y || !m || !d) return isoDate;
     return `${d}/${m}/${y}`;
   }
@@ -98,10 +129,6 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
-  }
-
-  function uid(prefix = 'id') {
-    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
   function pad2(n) {
@@ -121,7 +148,8 @@
   function formatMonthLabel(monthKey) {
     const [y, m] = monthKey.split('-').map(Number);
     const d = new Date(y, m - 1, 1);
-    return d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const raw = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
   }
 
   function formatMonthShort(monthKey) {
@@ -136,12 +164,6 @@
   function todayISO() {
     const d = new Date();
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  }
-
-  function dateInMonth(monthKey, day) {
-    const [y, m] = monthKey.split('-').map(Number);
-    const maxDay = new Date(y, m, 0).getDate();
-    return `${y}-${pad2(m)}-${pad2(Math.min(day, maxDay))}`;
   }
 
   function addMonthsISO(monthsAhead) {
@@ -160,156 +182,17 @@
     return Math.max(1, diff);
   }
 
-  // ---------- Seed Data ----------
-  function createSeedState() {
-    const cur = toMonthKey(new Date());
-    const prev1 = shiftMonth(cur, -1);
-    const prev2 = shiftMonth(cur, -2);
-    const prev3 = shiftMonth(cur, -3);
-    const prev4 = shiftMonth(cur, -4);
-    const prev5 = shiftMonth(cur, -5);
-
-    const transactions = [
-      // Current month incomes
-      { id: uid('tx'), type: 'income', description: 'Salário Mensal', amount: 6800, category: 'Salário', date: dateInMonth(cur, 5), payment: 'Pix', recurring: true, essential: false },
-      { id: uid('tx'), type: 'income', description: 'Projeto Freelance UI', amount: 1650, category: 'Freelance', date: dateInMonth(cur, 12), payment: 'Pix', recurring: false, essential: false },
-      { id: uid('tx'), type: 'income', description: 'Dividendos & Proventos', amount: 245.5, category: 'Dividendos', date: dateInMonth(cur, 15), payment: 'Pix', recurring: true, essential: false },
-
-      // Current month expenses
-      { id: uid('tx'), type: 'expense', description: 'Aluguel Apartamento', amount: 1950, category: 'Moradia', date: dateInMonth(cur, 6), payment: 'Pix', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Supermercado Mensal', amount: 980.4, category: 'Alimentação', date: dateInMonth(cur, 8), payment: 'Débito', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Combustível & Uber', amount: 420, category: 'Transporte', date: dateInMonth(cur, 11), payment: 'Crédito', recurring: false, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Energia & Internet', amount: 318.9, category: 'Moradia', date: dateInMonth(cur, 14), payment: 'Boleto', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Plano de Saúde', amount: 460, category: 'Saúde', date: dateInMonth(cur, 16), payment: 'Boleto', recurring: true, essential: true },
-      { id: uid('tx'), type: 'expense', description: 'Restaurante Fim de Semana', amount: 215, category: 'Lazer', date: dateInMonth(cur, 18), payment: 'Crédito', recurring: false, essential: false },
-      { id: uid('tx'), type: 'expense', description: 'Curso Online TypeScript', amount: 149.9, category: 'Educação', date: dateInMonth(cur, 19), payment: 'Crédito', recurring: false, essential: false },
-      { id: uid('tx'), type: 'expense', description: 'Streaming & Cloud', amount: 89.9, category: 'Assinaturas', date: dateInMonth(cur, 20), payment: 'Crédito', recurring: true, essential: false },
-
-      // History for 6-month chart
-      { id: uid('tx'), type: 'income', description: 'Salário + Bônus', amount: 7400, category: 'Salário', date: dateInMonth(prev1, 5), payment: 'Pix', recurring: true },
-      { id: uid('tx'), type: 'expense', description: 'Despesas do Mês', amount: 4920, category: 'Moradia', date: dateInMonth(prev1, 10), payment: 'Pix', recurring: true },
-
-      { id: uid('tx'), type: 'income', description: 'Salário Mensal', amount: 6800, category: 'Salário', date: dateInMonth(prev2, 5), payment: 'Pix', recurring: true },
-      { id: uid('tx'), type: 'income', description: 'Consultoria Rápida', amount: 900, category: 'Freelance', date: dateInMonth(prev2, 18), payment: 'Pix', recurring: false },
-      { id: uid('tx'), type: 'expense', description: 'Despesas do Mês', amount: 5380, category: 'Alimentação', date: dateInMonth(prev2, 12), payment: 'Crédito', recurring: true },
-
-      { id: uid('tx'), type: 'income', description: 'Salário Mensal', amount: 6800, category: 'Salário', date: dateInMonth(prev3, 5), payment: 'Pix', recurring: true },
-      { id: uid('tx'), type: 'expense', description: 'Despesas do Mês', amount: 4450, category: 'Moradia', date: dateInMonth(prev3, 14), payment: 'Pix', recurring: true },
-
-      { id: uid('tx'), type: 'income', description: 'Salário + Vendas', amount: 7250, category: 'Salário', date: dateInMonth(prev4, 5), payment: 'Pix', recurring: true },
-      { id: uid('tx'), type: 'expense', description: 'Despesas do Mês', amount: 4780, category: 'Transporte', date: dateInMonth(prev4, 15), payment: 'Débito', recurring: true },
-
-      { id: uid('tx'), type: 'income', description: 'Salário Mensal', amount: 6500, category: 'Salário', date: dateInMonth(prev5, 5), payment: 'Pix', recurring: true },
-      { id: uid('tx'), type: 'expense', description: 'Despesas do Mês', amount: 4620, category: 'Moradia', date: dateInMonth(prev5, 11), payment: 'Pix', recurring: true },
-    ];
-
-    const investments = [
-      { id: uid('inv'), name: 'PETR4', label: 'Petrobras PN', type: 'Ação', qty: 120, avgPrice: 34.2, currentPrice: 38.75, date: dateInMonth(prev2, 10) },
-      { id: uid('inv'), name: 'ITUB4', label: 'Itaú Unibanco PN', type: 'Ação', qty: 100, avgPrice: 29.8, currentPrice: 33.4, date: dateInMonth(prev1, 7) },
-      { id: uid('inv'), name: 'VALE3', label: 'Vale ON', type: 'Ação', qty: 60, avgPrice: 64.5, currentPrice: 60.9, date: dateInMonth(prev3, 14) },
-      { id: uid('inv'), name: 'MXRF11', label: 'Maxi Renda FII', type: 'FII', qty: 350, avgPrice: 10.05, currentPrice: 10.32, date: dateInMonth(prev2, 22) },
-      { id: uid('inv'), name: 'Tesouro Selic 2029', label: 'Reserva de Liquidez', type: 'Tesouro Direto', qty: 1, avgPrice: 12000, currentPrice: 12680, date: dateInMonth(prev4, 3) },
-      { id: uid('inv'), name: 'CDB 110% CDI', label: 'Banco Digital', type: 'Renda Fixa', qty: 1, avgPrice: 8000, currentPrice: 8420, date: dateInMonth(prev1, 18) },
-    ];
-
-    const goals = [
-      {
-        id: uid('goal'),
-        title: 'Reserva de Emergência',
-        horizon: 'Curto Prazo',
-        target: 20000,
-        saved: 12680,
-        deadline: addMonthsISO(8),
-        notes: 'Equivalente a 4 meses de despesas essenciais em liquidez diária.',
-      },
-      {
-        id: uid('goal'),
-        title: 'Viagem de Férias',
-        horizon: 'Curto Prazo',
-        target: 6500,
-        saved: 3900,
-        deadline: addMonthsISO(6),
-        notes: 'Passagens, hospedagem e passeios.',
-      },
-      {
-        id: uid('goal'),
-        title: 'Entrada do Apartamento',
-        horizon: 'Médio Prazo',
-        target: 80000,
-        saved: 28500,
-        deadline: addMonthsISO(36),
-        notes: 'Aportes mensais consistentes em renda fixa e FIIs.',
-      },
-      {
-        id: uid('goal'),
-        title: 'Troca de Veículo',
-        horizon: 'Médio Prazo',
-        target: 35000,
-        saved: 14000,
-        deadline: addMonthsISO(24),
-        notes: 'Planejamento sem financiamento alto.',
-      },
-    ];
-
-    const budgets = {
-      Moradia: 2500,
-      Alimentação: 1200,
-      Transporte: 550,
-      Saúde: 500,
-      Lazer: 400,
-      Educação: 300,
-      Assinaturas: 150,
-      Outros: 300,
-    };
-
-    return { transactions, investments, goals, budgets };
-  }
-
-  // ---------- State ----------
-  let state = null;
-  let activeTab = 'overview';
-  let currentMonth = toMonthKey(new Date());
-  let invFilter = 'ALL';
-  let goalsFilter = 'ALL';
-  state = loadState();
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.transactions)) {
-          return {
-            transactions: parsed.transactions || [],
-            investments: parsed.investments || [],
-            goals: parsed.goals || [],
-            budgets: parsed.budgets || createSeedState().budgets,
-          };
-        }
-      }
-    } catch (e) {
-      console.warn('Erro ao carregar dados locais:', e);
-    }
-    const seed = createSeedState();
-    saveState(seed);
-    return seed;
-  }
-
-  function saveState(next = state) {
-    state = next;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn('Erro ao salvar dados locais:', e);
-    }
+  function getInitials(name, email) {
+    const base = (name || email || 'U').trim();
+    const parts = base.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return base.slice(0, 2).toUpperCase();
   }
 
   // ---------- Theme ----------
   function initTheme() {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'dark') {
-      document.body.classList.add('theme-dark');
-    }
+    if (saved === 'dark') document.body.classList.add('theme-dark');
     syncThemeButton();
   }
 
@@ -323,14 +206,22 @@
   function syncThemeButton() {
     const isDark = document.body.classList.contains('theme-dark');
     const label = document.getElementById('themeLabel');
-    if (label) {
-      label.textContent = isDark ? 'Tema Claro' : 'Tema Escuro';
-    }
+    if (label) label.textContent = isDark ? 'Tema Claro' : 'Tema Escuro';
   }
 
-  // ---------- Toast ----------
+  // ---------- Sync Indicator & Toast ----------
+  function setSyncStatus(mode, text) {
+    const el = document.getElementById('syncStatus');
+    if (!el) return;
+    el.classList.remove('is-syncing', 'is-error');
+    if (mode === 'syncing') el.classList.add('is-syncing');
+    if (mode === 'error') el.classList.add('is-error');
+    el.innerHTML = `<i class="dot ${mode === 'error' ? 'dot-dark' : 'dot-green'}"></i>${escapeHtml(text)}`;
+  }
+
   function showToast(message) {
     const stack = document.getElementById('toastStack');
+    stack.innerHTML = '';
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = message;
@@ -339,7 +230,179 @@
       el.style.opacity = '0';
       el.style.transition = 'opacity 0.2s ease';
       setTimeout(() => el.remove(), 220);
-    }, 2600);
+    }, 2500);
+  }
+
+  // ---------- Auth UI ----------
+  function showAuthView() {
+    document.getElementById('authLoading').hidden = true;
+    document.getElementById('appShell').hidden = true;
+    document.getElementById('authView').hidden = false;
+  }
+
+  function showAppShell() {
+    document.getElementById('authLoading').hidden = true;
+    document.getElementById('authView').hidden = true;
+    document.getElementById('appShell').hidden = false;
+  }
+
+  function setAuthAlert(message, type = 'error') {
+    const el = document.getElementById('authAlert');
+    if (!message) {
+      el.hidden = true;
+      el.textContent = '';
+      el.className = 'auth-alert';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = message;
+    el.className = `auth-alert ${type === 'success' ? 'is-success' : 'is-error'}`;
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode === 'signup' ? 'signup' : 'login';
+    document.getElementById('authModeLogin').classList.toggle('active', authMode === 'login');
+    document.getElementById('authModeSignup').classList.toggle('active', authMode === 'signup');
+    document.getElementById('authNameField').hidden = authMode !== 'signup';
+    document.getElementById('authName').required = authMode === 'signup';
+    document.getElementById('authPassword').autocomplete =
+      authMode === 'signup' ? 'new-password' : 'current-password';
+    document.getElementById('authSubmitBtn').textContent =
+      authMode === 'signup' ? 'Criar minha conta' : 'Entrar na conta';
+    setAuthAlert('');
+  }
+
+  function translateAuthError(msg) {
+    const m = String(msg || '').toLowerCase();
+    if (m.includes('invalid login credentials')) return 'E-mail ou senha incorretos.';
+    if (m.includes('email not confirmed')) return 'Confirme seu e-mail antes de entrar (verifique sua caixa de entrada).';
+    if (m.includes('user already registered')) return 'Este e-mail já está cadastrado. Tente entrar.';
+    if (m.includes('password should be at least')) return 'A senha deve ter pelo menos 6 caracteres.';
+    if (m.includes('unable to validate email')) return 'Digite um e-mail válido.';
+    return msg || 'Não foi possível autenticar. Tente novamente.';
+  }
+
+  function updateUserCard() {
+    if (!currentUser) return;
+    const displayName =
+      (userProfile && userProfile.full_name) ||
+      (currentUser.user_metadata && currentUser.user_metadata.full_name) ||
+      currentUser.email?.split('@')[0] ||
+      'Minha Conta';
+    const email = currentUser.email || '—';
+
+    document.getElementById('userDisplayName').textContent = displayName;
+    document.getElementById('userDisplayEmail').textContent = email;
+    document.getElementById('userAvatar').textContent = getInitials(displayName, email);
+  }
+
+  // ---------- Supabase Data Layer ----------
+  function mapTxFromDb(row) {
+    return {
+      id: row.id,
+      type: row.type,
+      description: row.description,
+      amount: Number(row.amount) || 0,
+      category: row.category,
+      date: row.date,
+      payment: row.payment || 'Pix',
+      recurring: Boolean(row.recurring),
+      essential: Boolean(row.essential),
+    };
+  }
+
+  function mapInvFromDb(row) {
+    return {
+      id: row.id,
+      name: row.name,
+      label: row.label || '',
+      type: row.type,
+      qty: Number(row.qty) || 0,
+      avgPrice: Number(row.avg_price) || 0,
+      currentPrice: Number(row.current_price) || 0,
+      date: row.date,
+    };
+  }
+
+  function mapGoalFromDb(row) {
+    return {
+      id: row.id,
+      title: row.title,
+      horizon: row.horizon,
+      target: Number(row.target) || 0,
+      saved: Number(row.saved) || 0,
+      deadline: row.deadline,
+      notes: row.notes || '',
+    };
+  }
+
+  async function ensureProfile(user) {
+    const { data, error } = await sb
+      .from('profiles')
+      .select('id, full_name, created_at')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (!error && data) return data;
+
+    const initialName = (user.user_metadata && user.user_metadata.full_name) || '';
+    const { data: created, error: insertErr } = await sb
+      .from('profiles')
+      .upsert({ id: user.id, full_name: initialName }, { onConflict: 'id' })
+      .select('id, full_name, created_at')
+      .single();
+
+    if (insertErr) {
+      console.warn('Erro ao criar perfil:', insertErr);
+      return { id: user.id, full_name: initialName, created_at: user.created_at };
+    }
+    return created;
+  }
+
+  async function loadUserData(user) {
+    if (!user) return;
+    currentUser = user;
+    setSyncStatus('syncing', 'Sincronizando...');
+
+    try {
+      const [profile, txRes, invRes, goalRes, budRes] = await Promise.all([
+        ensureProfile(user),
+        sb.from('transactions').select('*').order('date', { ascending: false }),
+        sb.from('investments').select('*').order('created_at', { ascending: false }),
+        sb.from('goals').select('*').order('created_at', { ascending: false }),
+        sb.from('budgets').select('*'),
+      ]);
+
+      if (txRes.error) throw txRes.error;
+      if (invRes.error) throw invRes.error;
+      if (goalRes.error) throw goalRes.error;
+      if (budRes.error) throw budRes.error;
+
+      userProfile = profile;
+      const budgets = emptyBudgets();
+      (budRes.data || []).forEach((b) => {
+        budgets[b.category] = Number(b.limit_amount) || 0;
+      });
+
+      state = {
+        transactions: (txRes.data || []).map(mapTxFromDb),
+        investments: (invRes.data || []).map(mapInvFromDb),
+        goals: (goalRes.data || []).map(mapGoalFromDb),
+        budgets,
+      };
+
+      loadedUserId = user.id;
+      updateUserCard();
+      showAppShell();
+      renderAll();
+      setSyncStatus('ok', 'Salvo na conta');
+    } catch (err) {
+      console.error('Erro ao carregar dados do usuário:', err);
+      setSyncStatus('error', 'Erro de conexão');
+      showAppShell();
+      renderAll();
+      showToast('Erro ao carregar seus dados da nuvem.');
+    }
   }
 
   // ---------- Modal ----------
@@ -577,14 +640,13 @@
       spendByCat[tx.category] = (spendByCat[tx.category] || 0) + (Number(tx.amount) || 0);
     }
 
-    const categories = Object.keys(state.budgets);
-    const items = categories
+    const items = EXPENSE_CATEGORIES
       .filter((c) => (spendByCat[c] || 0) > 0 || (state.budgets[c] || 0) > 0)
       .slice(0, 6);
 
     if (!items.length) {
       document.getElementById('budgetList').innerHTML =
-        `<div class="empty-state"><strong>Sem limites definidos</strong>Clique em "Editar Limites" para configurar.</div>`;
+        `<div class="empty-state"><strong>Sem limites definidos</strong>Clique em "Editar Limites" para configurar seu orçamento mensal.</div>`;
       return;
     }
 
@@ -613,7 +675,7 @@
     const list = monthTransactions(currentMonth).slice(0, 8);
     const wrap = document.getElementById('recentTransactions');
     if (!list.length) {
-      wrap.innerHTML = `<div class="empty-state"><strong>Nenhuma movimentação neste mês</strong>Use "Novo Lançamento" para registrar sua primeira entrada ou saída.</div>`;
+      wrap.innerHTML = `<div class="empty-state"><strong>Sua conta está pronta!</strong>Clique em "Novo Lançamento" para registrar sua primeira entrada ou saída real.</div>`;
       return;
     }
 
@@ -695,7 +757,7 @@
 
     const wrap = document.getElementById('incomeTableWrap');
     if (!filtered.length) {
-      wrap.innerHTML = `<div class="empty-state"><strong>Nenhuma entrada encontrada</strong>Clique em "Nova Entrada" ou ajuste os filtros.</div>`;
+      wrap.innerHTML = `<div class="empty-state"><strong>Nenhuma entrada encontrada</strong>Clique em "Nova Entrada" para registrar sua receita.</div>`;
       return;
     }
 
@@ -723,8 +785,8 @@
               <td class="text-right amount-positive">+ ${formatBRL(tx.amount)}</td>
               <td class="text-right">
                 <div class="row-actions">
-                  <button class="table-action-btn" data-edit-tx="${tx.id}" title="Editar">✎</button>
-                  <button class="table-action-btn" data-delete-tx="${tx.id}" title="Excluir">✕</button>
+                  <button class="table-action-btn" data-edit-tx="${tx.id}" title="Editar" aria-label="Editar">✎</button>
+                  <button class="table-action-btn" data-delete-tx="${tx.id}" title="Excluir" aria-label="Excluir">✕</button>
                 </div>
               </td>
             </tr>
@@ -781,7 +843,7 @@
 
     const wrap = document.getElementById('expenseTableWrap');
     if (!filtered.length) {
-      wrap.innerHTML = `<div class="empty-state"><strong>Nenhuma saída encontrada</strong>Clique em "Nova Saída" ou ajuste os filtros.</div>`;
+      wrap.innerHTML = `<div class="empty-state"><strong>Nenhuma saída encontrada</strong>Clique em "Nova Saída" para registrar um gasto.</div>`;
       return;
     }
 
@@ -811,8 +873,8 @@
               <td class="text-right amount-expense">− ${formatBRL(tx.amount)}</td>
               <td class="text-right">
                 <div class="row-actions">
-                  <button class="table-action-btn" data-edit-tx="${tx.id}" title="Editar">✎</button>
-                  <button class="table-action-btn" data-delete-tx="${tx.id}" title="Excluir">✕</button>
+                  <button class="table-action-btn" data-edit-tx="${tx.id}" title="Editar" aria-label="Editar">✎</button>
+                  <button class="table-action-btn" data-delete-tx="${tx.id}" title="Excluir" aria-label="Excluir">✕</button>
                 </div>
               </td>
             </tr>
@@ -892,7 +954,7 @@
             `;
           })
           .join('')
-      : `<div class="empty-state"><strong>Carteira vazia</strong>Adicione seu primeiro ativo.</div>`;
+      : `<div class="empty-state"><strong>Carteira vazia</strong>Adicione seu primeiro ativo para acompanhar rentabilidade.</div>`;
 
     const filtered = state.investments.filter((inv) => {
       if (invFilter === 'ALL') return true;
@@ -944,8 +1006,8 @@
                   </td>
                   <td class="text-right">
                     <div class="row-actions">
-                      <button class="table-action-btn" data-edit-inv="${inv.id}" title="Editar">✎</button>
-                      <button class="table-action-btn" data-delete-inv="${inv.id}" title="Excluir">✕</button>
+                      <button class="table-action-btn" data-edit-inv="${inv.id}" title="Editar" aria-label="Editar">✎</button>
+                      <button class="table-action-btn" data-delete-inv="${inv.id}" title="Excluir" aria-label="Excluir">✕</button>
                     </div>
                   </td>
                 </tr>
@@ -999,7 +1061,7 @@
 
     const grid = document.getElementById('goalsGrid');
     if (!filtered.length) {
-      grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1"><strong>Nenhum objetivo neste filtro</strong>Clique em "Nova Meta" para planejar seu próximo objetivo financeiro.</div>`;
+      grid.innerHTML = `<div class="card empty-state" style="grid-column:1/-1"><strong>Nenhum objetivo cadastrado</strong>Clique em "Nova Meta" para planejar seu próximo objetivo financeiro.</div>`;
       return;
     }
 
@@ -1022,8 +1084,8 @@
                 <h4>${escapeHtml(g.title)}</h4>
               </div>
               <div class="row-actions">
-                <button class="table-action-btn" data-edit-goal="${g.id}" title="Editar">✎</button>
-                <button class="table-action-btn" data-delete-goal="${g.id}" title="Excluir">✕</button>
+                <button class="table-action-btn" data-edit-goal="${g.id}" title="Editar" aria-label="Editar">✎</button>
+                <button class="table-action-btn" data-delete-goal="${g.id}" title="Excluir" aria-label="Excluir">✕</button>
               </div>
             </div>
 
@@ -1063,7 +1125,78 @@
       .join('');
   }
 
-  // ---------- Modals & Forms ----------
+  // ---------- Modals & Forms (Supabase Synced) ----------
+  function openProfileModal() {
+    if (!currentUser) return;
+    const name =
+      (userProfile && userProfile.full_name) ||
+      (currentUser.user_metadata && currentUser.user_metadata.full_name) ||
+      '';
+    const createdAt = currentUser.created_at
+      ? new Date(currentUser.created_at).toLocaleDateString('pt-BR')
+      : '—';
+
+    openModal(
+      'Meu Perfil',
+      `
+        <form id="profileForm">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="profileName">Nome completo</label>
+              <input id="profileName" class="input" required placeholder="Seu nome" value="${escapeHtml(name)}" />
+            </div>
+            <div class="form-field full">
+              <label>E-mail da conta</label>
+              <input class="input" value="${escapeHtml(currentUser.email || '')}" disabled />
+            </div>
+            <div class="form-field">
+              <label>Lançamentos salvos</label>
+              <input class="input" value="${state.transactions.length}" disabled />
+            </div>
+            <div class="form-field">
+              <label>Ativos / Metas</label>
+              <input class="input" value="${state.investments.length} ativos · ${state.goals.length} metas" disabled />
+            </div>
+            <div class="form-field full">
+              <label>Membro desde</label>
+              <input class="input" value="${escapeHtml(createdAt)}" disabled />
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" data-close-modal>Fechar</button>
+            <button type="submit" class="btn btn-primary">Salvar Perfil</button>
+          </div>
+        </form>
+      `
+    );
+
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById('profileName').value.trim();
+      setSyncStatus('syncing', 'Salvando...');
+      const { data, error } = await sb
+        .from('profiles')
+        .upsert(
+          { id: currentUser.id, full_name: fullName, updated_at: new Date().toISOString() },
+          { onConflict: 'id' }
+        )
+        .select('id, full_name, created_at')
+        .single();
+
+      if (error) {
+        setSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao atualizar perfil.');
+        return;
+      }
+
+      userProfile = data;
+      updateUserCard();
+      setSyncStatus('ok', 'Salvo na conta');
+      closeModal();
+      showToast('Perfil atualizado.');
+    });
+  }
+
   function openTransactionModal(tx = null, defaultType = 'expense') {
     const isEdit = Boolean(tx);
     const type = tx ? tx.type : defaultType;
@@ -1138,10 +1271,11 @@
     essentialWrap.style.display = type === 'expense' ? 'flex' : 'none';
     typeSel.addEventListener('change', syncTypeFields);
 
-    document.getElementById('txForm').addEventListener('submit', (e) => {
+    document.getElementById('txForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const record = {
-        id: tx ? tx.id : uid('tx'),
+      if (!currentUser) return;
+      const payload = {
+        user_id: currentUser.id,
         type: typeSel.value,
         description: document.getElementById('txDesc').value.trim(),
         amount: parseFloat(document.getElementById('txAmount').value),
@@ -1152,10 +1286,23 @@
         essential: typeSel.value === 'expense' && document.getElementById('txEssential').checked,
       };
 
-      const nextTx = isEdit
-        ? state.transactions.map((item) => (item.id === tx.id ? record : item))
-        : [record, ...state.transactions];
-      saveState({ ...state, transactions: nextTx });
+      setSyncStatus('syncing', 'Salvando...');
+      const res = isEdit
+        ? await sb.from('transactions').update(payload).eq('id', tx.id).select().single()
+        : await sb.from('transactions').insert(payload).select().single();
+
+      if (res.error) {
+        console.error(res.error);
+        setSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao salvar lançamento.');
+        return;
+      }
+
+      const mapped = mapTxFromDb(res.data);
+      state.transactions = isEdit
+        ? state.transactions.map((item) => (item.id === tx.id ? mapped : item))
+        : [mapped, ...state.transactions];
+      setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
       showToast(isEdit ? 'Lançamento atualizado.' : 'Lançamento adicionado.');
@@ -1208,22 +1355,37 @@
       `
     );
 
-    document.getElementById('invForm').addEventListener('submit', (e) => {
+    document.getElementById('invForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const record = {
-        id: inv ? inv.id : uid('inv'),
+      if (!currentUser) return;
+      const payload = {
+        user_id: currentUser.id,
         name: document.getElementById('invName').value.trim(),
         type: document.getElementById('invType').value,
         label: document.getElementById('invLabel').value.trim(),
         qty: parseFloat(document.getElementById('invQty').value),
-        avgPrice: parseFloat(document.getElementById('invAvg').value),
-        currentPrice: parseFloat(document.getElementById('invCur').value),
+        avg_price: parseFloat(document.getElementById('invAvg').value),
+        current_price: parseFloat(document.getElementById('invCur').value),
         date: document.getElementById('invDate').value,
       };
-      const next = isEdit
-        ? state.investments.map((i) => (i.id === inv.id ? record : i))
-        : [record, ...state.investments];
-      saveState({ ...state, investments: next });
+
+      setSyncStatus('syncing', 'Salvando...');
+      const res = isEdit
+        ? await sb.from('investments').update(payload).eq('id', inv.id).select().single()
+        : await sb.from('investments').insert(payload).select().single();
+
+      if (res.error) {
+        console.error(res.error);
+        setSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao salvar ativo.');
+        return;
+      }
+
+      const mapped = mapInvFromDb(res.data);
+      state.investments = isEdit
+        ? state.investments.map((i) => (i.id === inv.id ? mapped : i))
+        : [mapped, ...state.investments];
+      setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
       showToast(isEdit ? 'Ativo atualizado.' : 'Ativo adicionado à carteira.');
@@ -1273,10 +1435,11 @@
       `
     );
 
-    document.getElementById('goalForm').addEventListener('submit', (e) => {
+    document.getElementById('goalForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const record = {
-        id: goal ? goal.id : uid('goal'),
+      if (!currentUser) return;
+      const payload = {
+        user_id: currentUser.id,
         title: document.getElementById('goalTitle').value.trim(),
         horizon: document.getElementById('goalHorizon').value,
         deadline: document.getElementById('goalDeadline').value,
@@ -1284,10 +1447,24 @@
         saved: parseFloat(document.getElementById('goalSaved').value),
         notes: document.getElementById('goalNotes').value.trim(),
       };
-      const next = isEdit
-        ? state.goals.map((g) => (g.id === goal.id ? record : g))
-        : [record, ...state.goals];
-      saveState({ ...state, goals: next });
+
+      setSyncStatus('syncing', 'Salvando...');
+      const res = isEdit
+        ? await sb.from('goals').update(payload).eq('id', goal.id).select().single()
+        : await sb.from('goals').insert(payload).select().single();
+
+      if (res.error) {
+        console.error(res.error);
+        setSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao salvar meta.');
+        return;
+      }
+
+      const mapped = mapGoalFromDb(res.data);
+      state.goals = isEdit
+        ? state.goals.map((g) => (g.id === goal.id ? mapped : g))
+        : [mapped, ...state.goals];
+      setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
       showToast(isEdit ? 'Meta atualizada.' : 'Nova meta criada.');
@@ -1314,14 +1491,29 @@
       `
     );
 
-    document.getElementById('depositForm').addEventListener('submit', (e) => {
+    document.getElementById('depositForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const val = parseFloat(document.getElementById('depositAmount').value);
-      if (!val || val <= 0) return;
-      const next = state.goals.map((g) =>
-        g.id === goal.id ? { ...g, saved: (Number(g.saved) || 0) + val } : g
-      );
-      saveState({ ...state, goals: next });
+      if (!val || val <= 0 || !currentUser) return;
+      const nextSaved = (Number(goal.saved) || 0) + val;
+
+      setSyncStatus('syncing', 'Salvando...');
+      const { data, error } = await sb
+        .from('goals')
+        .update({ saved: nextSaved })
+        .eq('id', goal.id)
+        .select()
+        .single();
+
+      if (error) {
+        setSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao registrar aporte.');
+        return;
+      }
+
+      const mapped = mapGoalFromDb(data);
+      state.goals = state.goals.map((g) => (g.id === goal.id ? mapped : g));
+      setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
       showToast(`Aporte de ${formatBRL(val)} registrado.`);
@@ -1351,13 +1543,36 @@
       `
     );
 
-    document.getElementById('budgetsForm').addEventListener('submit', (e) => {
+    document.getElementById('budgetsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      if (!currentUser) return;
+      const rows = [];
       const nextBudgets = {};
       modalBody.querySelectorAll('input[data-cat]').forEach((inp) => {
-        nextBudgets[inp.dataset.cat] = parseFloat(inp.value) || 0;
+        const limit = parseFloat(inp.value) || 0;
+        nextBudgets[inp.dataset.cat] = limit;
+        rows.push({
+          user_id: currentUser.id,
+          category: inp.dataset.cat,
+          limit_amount: limit,
+          updated_at: new Date().toISOString(),
+        });
       });
-      saveState({ ...state, budgets: nextBudgets });
+
+      setSyncStatus('syncing', 'Salvando...');
+      const { error } = await sb
+        .from('budgets')
+        .upsert(rows, { onConflict: 'user_id,category' });
+
+      if (error) {
+        console.error(error);
+        setSyncStatus('error', 'Erro ao salvar');
+        showToast('Erro ao salvar limites.');
+        return;
+      }
+
+      state.budgets = nextBudgets;
+      setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
       showToast('Limites de orçamento atualizados.');
@@ -1366,35 +1581,39 @@
 
   function openDataManageModal() {
     openModal(
-      'Gerenciar Dados Locais',
+      'Gerenciar Dados da Conta',
       `
         <p class="card-subtitle" style="margin-bottom:16px">
-          Seus dados ficam salvos localmente no navegador (localStorage). Use backup em JSON antes de limpar.
+          Seus dados ficam salvos com segurança na sua conta na nuvem. Exporte um backup JSON antes de limpar.
         </p>
         <div class="data-manage-actions">
-          <button class="btn btn-ghost" id="restoreDemoBtn">Restaurar Dados de Exemplo</button>
-          <button class="btn btn-dark" id="clearAllDataBtn">Limpar Todos os Registros</button>
+          <button class="btn btn-dark" id="clearAllDataBtn">Limpar Todos os Registros da Conta</button>
         </div>
       `
     );
 
-    document.getElementById('restoreDemoBtn').addEventListener('click', () => {
-      saveState(createSeedState());
-      closeModal();
-      renderAll();
-      showToast('Dados de exemplo restaurados.');
-    });
+    document.getElementById('clearAllDataBtn').addEventListener('click', async () => {
+      if (!currentUser) return;
+      setSyncStatus('syncing', 'Limpando...');
+      const uid = currentUser.id;
+      const [r1, r2, r3, r4] = await Promise.all([
+        sb.from('transactions').delete().eq('user_id', uid),
+        sb.from('investments').delete().eq('user_id', uid),
+        sb.from('goals').delete().eq('user_id', uid),
+        sb.from('budgets').delete().eq('user_id', uid),
+      ]);
 
-    document.getElementById('clearAllDataBtn').addEventListener('click', () => {
-      saveState({
-        transactions: [],
-        investments: [],
-        goals: [],
-        budgets: { ...state.budgets },
-      });
+      if (r1.error || r2.error || r3.error || r4.error) {
+        setSyncStatus('error', 'Erro ao limpar');
+        showToast('Erro ao limpar dados da conta.');
+        return;
+      }
+
+      state = createEmptyState();
+      setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
-      showToast('Todos os registros foram limpos.');
+      showToast('Todos os registros da sua conta foram limpos.');
     });
   }
 
@@ -1442,28 +1661,86 @@
     showToast('Planilha CSV exportada.');
   }
 
-  function importJSON(file) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!parsed || !Array.isArray(parsed.transactions)) {
-          showToast('Arquivo JSON inválido.');
-          return;
-        }
-        saveState({
-          transactions: parsed.transactions || [],
-          investments: parsed.investments || [],
-          goals: parsed.goals || [],
-          budgets: parsed.budgets || state.budgets,
-        });
-        renderAll();
-        showToast('Backup importado com sucesso.');
-      } catch {
-        showToast('Não foi possível ler o arquivo.');
+  async function importJSON(file) {
+    if (!currentUser) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !Array.isArray(parsed.transactions)) {
+        showToast('Arquivo JSON inválido.');
+        return;
       }
-    };
-    reader.readAsText(file);
+
+      setSyncStatus('syncing', 'Importando...');
+      const uid = currentUser.id;
+
+      if (parsed.transactions.length) {
+        const txRows = parsed.transactions.map((t) => ({
+          user_id: uid,
+          type: t.type === 'income' ? 'income' : 'expense',
+          description: String(t.description || 'Lançamento'),
+          amount: Math.max(0.01, Number(t.amount) || 0.01),
+          category: String(t.category || 'Outros'),
+          date: t.date || todayISO(),
+          payment: String(t.payment || 'Pix'),
+          recurring: Boolean(t.recurring),
+          essential: Boolean(t.essential),
+        }));
+        const { error } = await sb.from('transactions').insert(txRows);
+        if (error) throw error;
+      }
+
+      if (Array.isArray(parsed.investments) && parsed.investments.length) {
+        const invRows = parsed.investments.map((i) => ({
+          user_id: uid,
+          name: String(i.name || 'Ativo'),
+          label: String(i.label || ''),
+          type: String(i.type || 'Outros'),
+          qty: Math.max(0.0001, Number(i.qty) || 1),
+          avg_price: Math.max(0, Number(i.avgPrice ?? i.avg_price) || 0),
+          current_price: Math.max(0, Number(i.currentPrice ?? i.current_price) || 0),
+          date: i.date || todayISO(),
+        }));
+        const { error } = await sb.from('investments').insert(invRows);
+        if (error) throw error;
+      }
+
+      if (Array.isArray(parsed.goals) && parsed.goals.length) {
+        const goalRows = parsed.goals.map((g) => ({
+          user_id: uid,
+          title: String(g.title || 'Meta'),
+          horizon: g.horizon === 'Médio Prazo' ? 'Médio Prazo' : 'Curto Prazo',
+          target: Math.max(1, Number(g.target) || 1),
+          saved: Math.max(0, Number(g.saved) || 0),
+          deadline: g.deadline || addMonthsISO(12),
+          notes: String(g.notes || ''),
+        }));
+        const { error } = await sb.from('goals').insert(goalRows);
+        if (error) throw error;
+      }
+
+      if (parsed.budgets && typeof parsed.budgets === 'object') {
+        const budRows = Object.entries(parsed.budgets).map(([category, val]) => ({
+          user_id: uid,
+          category,
+          limit_amount: Math.max(0, Number(val) || 0),
+          updated_at: new Date().toISOString(),
+        }));
+        if (budRows.length) {
+          const { error } = await sb
+            .from('budgets')
+            .upsert(budRows, { onConflict: 'user_id,category' });
+          if (error) throw error;
+        }
+      }
+
+      await loadUserData(currentUser);
+      showToast('Backup importado para sua conta!');
+    } catch (err) {
+      console.error(err);
+      setSyncStatus('error', 'Erro ao importar');
+      showToast('Não foi possível importar o arquivo JSON.');
+    }
   }
 
   // ---------- Primary Action ----------
@@ -1477,13 +1754,76 @@
 
   // ---------- Events ----------
   function bindEvents() {
+    // Auth mode toggle
+    document.getElementById('authModeLogin').addEventListener('click', () => setAuthMode('login'));
+    document.getElementById('authModeSignup').addEventListener('click', () => setAuthMode('signup'));
+
+    // Auth submit
+    document.getElementById('authForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setAuthAlert('');
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const fullName = document.getElementById('authName').value.trim();
+      const btn = document.getElementById('authSubmitBtn');
+      const originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = authMode === 'signup' ? 'Criando conta...' : 'Entrando...';
+
+      try {
+        if (authMode === 'signup') {
+          const { data, error } = await sb.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: fullName } },
+          });
+          if (error) throw error;
+
+          if (!data.session) {
+            setAuthAlert(
+              'Conta criada! Enviamos um e-mail de confirmação para ' + email + '. Confirme seu e-mail para entrar.',
+              'success'
+            );
+            setAuthMode('login');
+          } else {
+            await loadUserData(data.user);
+            showToast('Bem-vindo ao My Finance browser!');
+          }
+        } else {
+          const { data, error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await loadUserData(data.user);
+          showToast('Sessão iniciada com sucesso.');
+        }
+      } catch (err) {
+        setAuthAlert(translateAuthError(err.message), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalLabel;
+      }
+    });
+
+    // Profile & Sign out
+    document.getElementById('openProfileBtn').addEventListener('click', openProfileModal);
+    document.getElementById('signOutBtn').addEventListener('click', async () => {
+      await sb.auth.signOut();
+      currentUser = null;
+      userProfile = null;
+      loadedUserId = null;
+      state = createEmptyState();
+      closeMobileSidebar();
+      showAuthView();
+      setAuthMode('login');
+      document.getElementById('authPassword').value = '';
+    });
+
     // Sidebar tabs
     document.querySelectorAll('.nav-item').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Jump shortcut buttons
-    document.body.addEventListener('click', (e) => {
+    // Delegated click handlers
+    document.body.addEventListener('click', async (e) => {
       const jump = e.target.closest('[data-jump]');
       if (jump) {
         switchTab(jump.dataset.jump);
@@ -1504,10 +1844,16 @@
 
       const delTx = e.target.closest('[data-delete-tx]');
       if (delTx) {
-        saveState({
-          ...state,
-          transactions: state.transactions.filter((t) => t.id !== delTx.dataset.deleteTx),
-        });
+        const id = delTx.dataset.deleteTx;
+        setSyncStatus('syncing', 'Excluindo...');
+        const { error } = await sb.from('transactions').delete().eq('id', id);
+        if (error) {
+          setSyncStatus('error', 'Erro ao excluir');
+          showToast('Erro ao excluir lançamento.');
+          return;
+        }
+        state.transactions = state.transactions.filter((t) => t.id !== id);
+        setSyncStatus('ok', 'Salvo na conta');
         renderAll();
         showToast('Lançamento excluído.');
         return;
@@ -1522,10 +1868,16 @@
 
       const delInv = e.target.closest('[data-delete-inv]');
       if (delInv) {
-        saveState({
-          ...state,
-          investments: state.investments.filter((i) => i.id !== delInv.dataset.deleteInv),
-        });
+        const id = delInv.dataset.deleteInv;
+        setSyncStatus('syncing', 'Excluindo...');
+        const { error } = await sb.from('investments').delete().eq('id', id);
+        if (error) {
+          setSyncStatus('error', 'Erro ao excluir');
+          showToast('Erro ao excluir ativo.');
+          return;
+        }
+        state.investments = state.investments.filter((i) => i.id !== id);
+        setSyncStatus('ok', 'Salvo na conta');
         renderAll();
         showToast('Ativo removido da carteira.');
         return;
@@ -1540,10 +1892,16 @@
 
       const delGoal = e.target.closest('[data-delete-goal]');
       if (delGoal) {
-        saveState({
-          ...state,
-          goals: state.goals.filter((x) => x.id !== delGoal.dataset.deleteGoal),
-        });
+        const id = delGoal.dataset.deleteGoal;
+        setSyncStatus('syncing', 'Excluindo...');
+        const { error } = await sb.from('goals').delete().eq('id', id);
+        if (error) {
+          setSyncStatus('error', 'Erro ao excluir');
+          showToast('Erro ao excluir meta.');
+          return;
+        }
+        state.goals = state.goals.filter((x) => x.id !== id);
+        setSyncStatus('ok', 'Salvo na conta');
         renderAll();
         showToast('Meta excluída.');
         return;
@@ -1620,6 +1978,7 @@
 
     // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
+      if (!currentUser) return;
       if (e.key === 'Escape') {
         closeModal();
         closeMobileSidebar();
@@ -1638,7 +1997,29 @@
   }
 
   // ---------- Init ----------
-  initTheme();
-  bindEvents();
-  renderAll();
+  async function init() {
+    initTheme();
+    bindEvents();
+
+    const { data, error } = await sb.auth.getSession();
+    if (error || !data.session || !data.session.user) {
+      showAuthView();
+    } else {
+      await loadUserData(data.session.user);
+    }
+
+    sb.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT' || !session || !session.user) {
+        currentUser = null;
+        userProfile = null;
+        loadedUserId = null;
+        state = createEmptyState();
+        showAuthView();
+      } else if (event === 'SIGNED_IN' && session.user.id !== loadedUserId) {
+        await loadUserData(session.user);
+      }
+    });
+  }
+
+  init();
 })();
