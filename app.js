@@ -359,6 +359,28 @@
     return created;
   }
 
+  // A API limita as linhas por resposta (1.000 por padrão), então busca em
+  // páginas até alcançar o total. A ordem precisa ser única para não repetir
+  // nem pular linhas entre as páginas.
+  async function fetchAllTransactions() {
+    const rows = [];
+    let total = 0;
+    do {
+      const { data, error, count } = await sb
+        .from('transactions')
+        .select('*', { count: 'exact' })
+        .order('date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(rows.length, rows.length + 999);
+      if (error) return { data: null, error };
+      if (!data.length) break;
+      rows.push(...data);
+      total = count ?? 0;
+    } while (rows.length < total);
+    return { data: rows, error: null };
+  }
+
   async function loadUserData(user) {
     if (!user) return;
     currentUser = user;
@@ -367,7 +389,7 @@
     try {
       const [profile, txRes, invRes, goalRes, budRes] = await Promise.all([
         ensureProfile(user),
-        sb.from('transactions').select('*').order('date', { ascending: false }),
+        fetchAllTransactions(),
         sb.from('investments').select('*').order('created_at', { ascending: false }),
         sb.from('goals').select('*').order('created_at', { ascending: false }),
         sb.from('budgets').select('*'),
@@ -1336,7 +1358,7 @@
             </div>
             <div class="form-field">
               <label for="invDate">Data do Aporte</label>
-              <input id="invDate" class="input" type="date" value="${inv?.date || todayISO()}" />
+              <input id="invDate" class="input" type="date" required value="${inv?.date || todayISO()}" />
             </div>
             <div class="form-field">
               <label for="invAvg">Preço Médio (R$)</label>

@@ -14,7 +14,9 @@ Aplicação web minimalista para controle financeiro (preto, branco e verde), co
 ## Segurança e Banco de Dados
 
 - Autenticação real via Supabase Auth.
-- Isolamento total por usuário com **Row Level Security (RLS)** em todas as tabelas (`profiles`, `transactions`, `investments`, `goals`, `budgets`).
+- Isolamento total por usuário com **Row Level Security (RLS)** em todas as tabelas.
+- Tabelas usadas pelo app: `profiles`, `transactions`, `investments`, `goals`, `budgets`.
+- Tabelas prontas no banco, ainda sem tela: `accounts`, `transfers`, `categories`, `recurrences`.
 - Exportação/Importação de backup em **JSON** e exportação de lançamentos em **CSV**.
 - Tema claro e escuro.
 - Atalhos de teclado: `1`–`5` para abas, `N` para novo lançamento e `Esc` para fechar modais.
