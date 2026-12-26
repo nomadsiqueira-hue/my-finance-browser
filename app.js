@@ -483,6 +483,28 @@
     return list.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
   }
 
+  // Data até hoje = realizado; data posterior a hoje = previsto. Calculado na
+  // hora, então a previsão vira realizada sozinha quando a data chega.
+  function isPlanned(tx, today = todayISO()) {
+    return (tx.date || '') > today;
+  }
+
+  function splitByStatus(list) {
+    const today = todayISO();
+    return {
+      realized: list.filter((tx) => !isPlanned(tx, today)),
+      planned: list.filter((tx) => isPlanned(tx, today)),
+    };
+  }
+
+  function formatSignedBRL(value) {
+    return `${value < 0 ? '−' : '+'} ${formatBRL(Math.abs(value))}`;
+  }
+
+  function plannedTag(tx) {
+    return isPlanned(tx) ? ' <span class="tag">Previsto</span>' : '';
+  }
+
   function investmentTotals() {
     let invested = 0;
     let current = 0;
@@ -539,22 +561,26 @@
     expSel.value = expVal;
   }
 
-  function renderKpiCard({ label, value, sub, highlight = false, positive = false }) {
+  function renderKpiCard({ label, value, sub, planned = '', highlight = false, positive = false }) {
     return `
       <div class="kpi-card${highlight ? ' kpi-highlight' : ''}">
         <span class="kpi-label">${escapeHtml(label)}</span>
         <strong class="kpi-value${positive ? ' positive' : ''}">${escapeHtml(value)}</strong>
         ${sub ? `<span class="kpi-sub">${escapeHtml(sub)}</span>` : ''}
+        ${planned ? `<span class="kpi-sub">Previsto: ${escapeHtml(planned)}</span>` : ''}
       </div>
     `;
   }
 
   // TAB 1: Overview
   function renderOverview() {
-    const incomes = monthTransactions(currentMonth, 'income');
-    const expenses = monthTransactions(currentMonth, 'expense');
+    const { realized: incomes, planned: plannedIncomes } = splitByStatus(monthTransactions(currentMonth, 'income'));
+    const { realized: expenses, planned: plannedExpenses } = splitByStatus(monthTransactions(currentMonth, 'expense'));
     const totalIn = sumAmount(incomes);
     const totalOut = sumAmount(expenses);
+    const plannedIn = sumAmount(plannedIncomes);
+    const plannedOut = sumAmount(plannedExpenses);
+    const hasPlanned = plannedIncomes.length + plannedExpenses.length > 0;
     const balance = totalIn - totalOut;
     const inv = investmentTotals();
     const savingsRate = totalIn > 0 ? ((balance / totalIn) * 100).toFixed(1) : '0.0';
@@ -564,18 +590,21 @@
         label: 'Saldo do Mês',
         value: formatBRL(balance),
         sub: `Taxa de economia: ${savingsRate}%`,
+        planned: hasPlanned ? formatSignedBRL(plannedIn - plannedOut) : '',
         highlight: true,
       }),
       renderKpiCard({
         label: 'Entrada de Caixa',
         value: formatBRL(totalIn),
         sub: `${incomes.length} lançamento(s)`,
+        planned: plannedIncomes.length ? formatSignedBRL(plannedIn) : '',
         positive: true,
       }),
       renderKpiCard({
         label: 'Saídas (Gastos)',
         value: formatBRL(totalOut),
         sub: `${expenses.length} lançamento(s)`,
+        planned: plannedExpenses.length ? formatSignedBRL(-plannedOut) : '',
       }),
       renderKpiCard({
         label: 'Total Investido',
@@ -593,14 +622,22 @@
   function renderCashflowChart() {
     const container = document.getElementById('cashflowChart');
     const months = [];
-    for (let i = 5; i >= 0; i--) {
-      const key = shiftMonth(currentMonth, -i);
-      const inc = sumAmount(monthTransactions(key, 'income'));
-      const exp = sumAmount(monthTransactions(key, 'expense'));
-      months.push({ key, label: formatMonthShort(key), inc, exp });
+    for (let i = -5; i <= 3; i++) {
+      const key = shiftMonth(currentMonth, i);
+      const income = splitByStatus(monthTransactions(key, 'income'));
+      const expense = splitByStatus(monthTransactions(key, 'expense'));
+      months.push({
+        key,
+        label: formatMonthShort(key),
+        inc: sumAmount(income.realized),
+        incPlanned: sumAmount(income.planned),
+        exp: sumAmount(expense.realized),
+        expPlanned: sumAmount(expense.planned),
+      });
     }
 
-    const maxVal = Math.max(1000, ...months.flatMap((m) => [m.inc, m.exp])) * 1.12;
+    const maxVal =
+      Math.max(1000, ...months.flatMap((m) => [m.inc + m.incPlanned, m.exp + m.expPlanned])) * 1.12;
     const width = 620;
     const height = 240;
     const padL = 56;
@@ -625,23 +662,34 @@
       })
       .join('');
 
+    // Realizado em cor cheia; previsto empilhado acima, claro e tracejado.
+    const renderBar = (x, color, title, realized, planned) => {
+      const realH = (realized / maxVal) * chartH;
+      const planH = (planned / maxVal) * chartH;
+      const realY = padT + chartH - realH;
+      const realBar =
+        realized > 0 || !planned
+          ? `<rect x="${x}" y="${realY}" width="${barW}" height="${Math.max(2, realH)}" rx="4" fill="${color}">
+              <title>${title}: ${formatBRL(realized)}</title>
+            </rect>`
+          : '';
+      const planBar = planned
+        ? `<rect x="${x}" y="${realY - planH}" width="${barW}" height="${Math.max(2, planH)}" rx="4" fill="${color}" fill-opacity="0.25" stroke="${color}" stroke-dasharray="3 2">
+              <title>${title} previstas: ${formatBRL(planned)}</title>
+            </rect>`
+        : '';
+      return realBar + planBar;
+    };
+
     const bars = months
       .map((m, idx) => {
         const cx = padL + groupW * idx + groupW / 2;
-        const incH = (m.inc / maxVal) * chartH;
-        const expH = (m.exp / maxVal) * chartH;
-        const incY = padT + chartH - incH;
-        const expY = padT + chartH - expH;
         const isCurrent = m.key === currentMonth;
 
         return `
           <g>
-            <rect x="${cx - barW - 2}" y="${incY}" width="${barW}" height="${Math.max(2, incH)}" rx="4" fill="var(--green)">
-              <title>${m.label} — Entradas: ${formatBRL(m.inc)}</title>
-            </rect>
-            <rect x="${cx + 2}" y="${expY}" width="${barW}" height="${Math.max(2, expH)}" rx="4" fill="var(--black)">
-              <title>${m.label} — Saídas: ${formatBRL(m.exp)}</title>
-            </rect>
+            ${renderBar(cx - barW - 2, 'var(--green)', `${m.label} — Entradas`, m.inc, m.incPlanned)}
+            ${renderBar(cx + 2, 'var(--black)', `${m.label} — Saídas`, m.exp, m.expPlanned)}
             <text x="${cx}" y="${height - 10}" text-anchor="middle" font-size="11" font-weight="${isCurrent ? '700' : '500'}" fill="${isCurrent ? 'var(--text)' : 'var(--text-muted)'}">${m.label}</text>
           </g>
         `;
@@ -694,8 +742,13 @@
   }
 
   function renderRecentTransactions() {
-    const list = monthTransactions(currentMonth).slice(0, 8);
+    const { realized, planned } = splitByStatus(monthTransactions(currentMonth));
+    const list = realized.slice(0, 8);
     const wrap = document.getElementById('recentTransactions');
+    if (!list.length && planned.length) {
+      wrap.innerHTML = `<div class="empty-state"><strong>Nenhuma movimentação realizada neste mês</strong>Veja as previsões em "Ver Entradas" e "Ver Saídas".</div>`;
+      return;
+    }
     if (!list.length) {
       wrap.innerHTML = `<div class="empty-state"><strong>Sua conta está pronta!</strong>Clique em "Novo Lançamento" para registrar sua primeira entrada ou saída real.</div>`;
       return;
@@ -740,15 +793,17 @@
   // TAB 2: Income
   function renderIncome() {
     const allMonth = monthTransactions(currentMonth, 'income');
-    const total = sumAmount(allMonth);
-    const avg = allMonth.length ? total / allMonth.length : 0;
-    const biggest = allMonth.reduce((max, tx) => Math.max(max, Number(tx.amount) || 0), 0);
+    const { realized, planned } = splitByStatus(allMonth);
+    const total = sumAmount(realized);
+    const avg = realized.length ? total / realized.length : 0;
+    const biggest = realized.reduce((max, tx) => Math.max(max, Number(tx.amount) || 0), 0);
 
     document.getElementById('incomeKpis').innerHTML = [
       renderKpiCard({
         label: 'Total de Entradas',
         value: formatBRL(total),
         sub: formatMonthLabel(currentMonth),
+        planned: planned.length ? formatSignedBRL(sumAmount(planned)) : '',
         highlight: true,
       }),
       renderKpiCard({
@@ -764,8 +819,9 @@
       }),
       renderKpiCard({
         label: 'Quantidade',
-        value: String(allMonth.length),
+        value: String(realized.length),
         sub: 'Registros neste mês',
+        planned: planned.length ? `${planned.length} registro(s)` : '',
       }),
     ].join('');
 
@@ -801,7 +857,7 @@
               (tx) => `
             <tr>
               <td class="num">${formatDateBR(tx.date)}</td>
-              <td><strong>${escapeHtml(tx.description)}</strong></td>
+              <td><strong>${escapeHtml(tx.description)}</strong>${plannedTag(tx)}</td>
               <td><span class="tag tag-green">${escapeHtml(tx.category)}</span></td>
               <td>${tx.recurring ? '<span class="tag">Recorrente</span>' : '<span class="tag">Pontual</span>'}</td>
               <td class="text-right amount-positive">+ ${formatBRL(tx.amount)}</td>
@@ -823,28 +879,36 @@
   // TAB 3: Expenses
   function renderExpenses() {
     const allMonth = monthTransactions(currentMonth, 'expense');
-    const total = sumAmount(allMonth);
+    const { realized, planned } = splitByStatus(allMonth);
+    const total = sumAmount(realized);
+    const plannedTotal = sumAmount(planned);
     const totalBudget = Object.values(state.budgets).reduce((a, b) => a + (Number(b) || 0), 0);
     const usedPct = totalBudget > 0 ? ((total / totalBudget) * 100).toFixed(1) : '0.0';
-    const avg = allMonth.length ? total / allMonth.length : 0;
-    const biggest = allMonth.reduce((max, tx) => Math.max(max, Number(tx.amount) || 0), 0);
+    const avg = realized.length ? total / realized.length : 0;
+    const biggest = realized.reduce((max, tx) => Math.max(max, Number(tx.amount) || 0), 0);
 
     document.getElementById('expenseKpis').innerHTML = [
       renderKpiCard({
         label: 'Total de Saídas',
         value: formatBRL(total),
         sub: formatMonthLabel(currentMonth),
+        planned: planned.length ? formatSignedBRL(-plannedTotal) : '',
         highlight: true,
       }),
       renderKpiCard({
         label: 'Orçamento Usado',
         value: `${usedPct}%`,
         sub: `Limite total: ${formatBRL(totalBudget)}`,
+        planned:
+          planned.length && totalBudget > 0
+            ? `+ ${((plannedTotal / totalBudget) * 100).toFixed(1)}%`
+            : '',
       }),
       renderKpiCard({
         label: 'Gasto Médio',
         value: formatBRL(avg),
-        sub: `${allMonth.length} despesa(s) no mês`,
+        sub: `${realized.length} despesa(s) no mês`,
+        planned: planned.length ? `${planned.length} despesa(s)` : '',
       }),
       renderKpiCard({
         label: 'Maior Gasto',
@@ -888,7 +952,7 @@
               (tx) => `
             <tr>
               <td class="num">${formatDateBR(tx.date)}</td>
-              <td><strong>${escapeHtml(tx.description)}</strong></td>
+              <td><strong>${escapeHtml(tx.description)}</strong>${plannedTag(tx)}</td>
               <td><span class="tag">${escapeHtml(tx.category)}</span></td>
               <td>${escapeHtml(tx.payment || '—')}</td>
               <td>${tx.essential ? '<span class="tag tag-black">Essencial</span>' : '<span class="tag">Variável</span>'}</td>
@@ -1327,7 +1391,11 @@
       setSyncStatus('ok', 'Salvo na conta');
       closeModal();
       renderAll();
-      showToast(isEdit ? 'Lançamento atualizado.' : 'Lançamento adicionado.');
+      if (isPlanned(mapped)) {
+        showToast(`Previsão salva em ${formatMonthLabel(mapped.date.slice(0, 7))}.`);
+      } else {
+        showToast(isEdit ? 'Lançamento atualizado.' : 'Lançamento adicionado.');
+      }
     });
   }
 
@@ -1662,7 +1730,7 @@
   }
 
   function exportCSV() {
-    const header = 'Data,Tipo,Descricao,Categoria,Pagamento,Essencial,Recorrente,Valor\n';
+    const header = 'Data,Tipo,Descricao,Categoria,Pagamento,Essencial,Recorrente,Valor,Situação\n';
     const rows = state.transactions
       .slice()
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
@@ -1676,6 +1744,7 @@
           tx.essential ? 'Sim' : 'Não',
           tx.recurring ? 'Sim' : 'Não',
           String(Number(tx.amount || 0).toFixed(2)),
+          isPlanned(tx) ? 'Previsto' : 'Realizado',
         ].join(',')
       )
       .join('\n');
@@ -2019,9 +2088,21 @@
   }
 
   // ---------- Init ----------
+  // Se o app ficar aberto na virada do dia, reclassifica as previsões vencidas.
+  function watchDayChange() {
+    let lastDay = todayISO();
+    setInterval(() => {
+      const today = todayISO();
+      if (today === lastDay) return;
+      lastDay = today;
+      if (currentUser) renderAll();
+    }, 60000);
+  }
+
   async function init() {
     initTheme();
     bindEvents();
+    watchDayChange();
 
     const { data, error } = await sb.auth.getSession();
     if (error || !data.session || !data.session.user) {
